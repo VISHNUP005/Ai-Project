@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app import clock
+from app.attendance import geo
 from app.attendance import repository as repo
 from app.attendance.models import AttendanceRecord
 from app.attendance.schemas import AttendanceOut, CheckInRequest, CheckOutRequest
@@ -12,7 +13,7 @@ from app.config import settings
 from app.dates import daterange, is_weekly_off
 from app.deps import CurrentUser
 from app.employees import repository as employee_repo
-from app.enums import AttendanceStatus
+from app.enums import AttendanceStatus, WorkMode
 from app.errors import AppError
 from app.holidays import repository as holiday_repo
 from app.leave import repository as leave_repo
@@ -30,6 +31,16 @@ def classify(worked_minutes: int) -> AttendanceStatus:
     return AttendanceStatus.ABSENT
 
 
+def _assert_inside_geofence(latitude: float | None, longitude: float | None) -> None:
+    """ATT-07: OFFICE check-in needs coordinates within 200 m of the configured office."""
+    if latitude is None or longitude is None:
+        raise AppError(422, "OUTSIDE_GEOFENCE", "Location is required for OFFICE check-in")
+    distance = geo.haversine_meters(latitude, longitude, settings.office_latitude, settings.office_longitude)
+    if distance > settings.geofence_radius_meters:
+        raise AppError(422, "OUTSIDE_GEOFENCE", "You are outside the office geofence",
+                       {"distance_meters": round(distance), "allowed_meters": settings.geofence_radius_meters})
+
+
 def check_in(db: Session, actor: CurrentUser, data: CheckInRequest) -> AttendanceRecord:
     employee = actor.employee
     now = clock.now_utc()                                      # ATT-15: server clock only
@@ -45,6 +56,9 @@ def check_in(db: Session, actor: CurrentUser, data: CheckInRequest) -> Attendanc
 
     if leave_repo.approved_covering(db, employee.id, work_date):          # ATT-05
         raise AppError(409, "INVALID_STATE", "You are on approved leave today")
+
+    if data.work_mode == WorkMode.OFFICE:                                 # ATT-07
+        _assert_inside_geofence(data.latitude, data.longitude)
 
     limit = datetime.combine(work_date, settings.shift_start, tzinfo=settings.tz) \
         + timedelta(minutes=settings.grace_minutes)

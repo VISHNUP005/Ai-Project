@@ -29,6 +29,10 @@ class Settings:
     full_day_minutes: int = 480
     half_day_minutes: int = 240
     weekly_off: tuple[int, ...] = (5, 6)    # Monday=0 ... Saturday=5, Sunday=6
+    # Office geofence for OFFICE check-ins (ATT-07). Defaults are a sample location.
+    office_latitude: float = field(default_factory=lambda: float(_env("HRMS_OFFICE_LAT", "12.9716")))
+    office_longitude: float = field(default_factory=lambda: float(_env("HRMS_OFFICE_LNG", "77.5946")))
+    geofence_radius_meters: float = 200.0
     # Dates HR has approved as working days despite being a holiday / weekly off (ATT-04)
     approved_working_days: set[date] = field(default_factory=set)
 

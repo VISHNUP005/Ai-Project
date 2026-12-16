@@ -10,6 +10,7 @@ from app.holidays.models import Holiday
 from app.leave.models import LeaveRequest, LeaveType
 
 PASSWORD = "Passw0rd!"
+OFFICE = {"latitude": 12.9716, "longitude": 77.5946}      # the configured office location (ATT-07)
 IST = ZoneInfo("Asia/Kolkata")
 
 

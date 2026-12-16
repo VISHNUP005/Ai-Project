@@ -2,12 +2,14 @@ import pytest
 
 from app.config import settings
 from app.enums import HolidayType, LeaveStatus
-from tests.helpers import add_holiday, add_leave, at
+from tests.helpers import OFFICE, add_holiday, add_leave, at
 
 API = "/api/v1"
 
 
 def check_in(client, headers, **body):
+    if body.get("work_mode", "OFFICE") == "OFFICE":
+        body = {**OFFICE, **body}                      # ATT-07: OFFICE check-ins need the office location
     return client.post(f"{API}/attendance/check-in", json=body, headers=headers)
 
 
@@ -18,7 +20,7 @@ def check_out(client, headers, **body):
 def test_check_in_and_out_happy_path(client, world):
     headers = world.h(world.emp)
     at("2026-12-16", "09:30")
-    created = check_in(client, headers, work_mode="OFFICE", latitude=12.97, longitude=77.59)
+    created = check_in(client, headers, work_mode="OFFICE")
     assert created.status_code == 201
     assert created.json()["is_late"] is False and created.json()["work_mode"] == "OFFICE"
     at("2026-12-16", "18:30")

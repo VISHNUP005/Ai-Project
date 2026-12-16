@@ -7,7 +7,7 @@ from app.audit.models import AuditLog
 from app.enums import AttendanceStatus, LeaveCode, LeaveStatus
 from app.jobs import tasks
 from app.leave.models import LeaveBalance, LeaveType
-from tests.helpers import PASSWORD, add_holiday, add_leave, add_record, apply_leave, at
+from tests.helpers import OFFICE, PASSWORD, add_holiday, add_leave, add_record, apply_leave, at
 
 API = "/api/v1"
 
@@ -100,7 +100,7 @@ def test_leave_balance_report(client, world):
 def test_AUD_01_actions_are_audited(client, world):
     apply_leave(client, world.h(world.emp), "2026-12-21", "2026-12-21")
     client.post(f"{API}/auth/login", json={"email": "emp@example.com", "password": "wrong-password"})
-    client.post(f"{API}/attendance/check-in", json={}, headers=world.h(world.emp))
+    client.post(f"{API}/attendance/check-in", json=OFFICE, headers=world.h(world.emp))
     client.post(f"{API}/employees/{world.emp2.id}/terminate", headers=world.h(world.hr))
     client.post(f"{API}/employees/{world.emp.id}/role", json={"role": "MANAGER"}, headers=world.h(world.admin))
     logs = client.get(f"{API}/audit-logs?page_size=100", headers=world.h(world.admin)).json()["items"]
@@ -162,7 +162,7 @@ def test_GEN_02_error_format_is_uniform(client, world):
 def test_GEN_01_timestamps_are_utc_iso8601(client, world):
     headers = world.h(world.emp)
     at("2026-12-16", "09:30")                                  # 04:00 UTC
-    body = client.post(f"{API}/attendance/check-in", json={}, headers=headers).json()
+    body = client.post(f"{API}/attendance/check-in", json=OFFICE, headers=headers).json()
     assert body["check_in_at"].startswith("2026-12-16T04:00:00") and body["check_in_at"].endswith("Z")
     assert body["work_date"] == "2026-12-16"
 
@@ -176,7 +176,7 @@ def test_payroll_endpoint_is_a_documented_stub(client, world):
 
 # ---------------- background jobs (requirements section 6) ----------------
 def test_ATT_13_open_check_ins_are_closed_as_incomplete(client, world, db):
-    check_in = lambda who: client.post(f"{API}/attendance/check-in", json={}, headers=world.h(who))  # noqa: E731
+    check_in = lambda who: client.post(f"{API}/attendance/check-in", json=OFFICE, headers=world.h(who))  # noqa: E731
     check_in(world.emp)
     check_in(world.emp2)
     at("2026-12-16", "18:30")
