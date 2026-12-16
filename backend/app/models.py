@@ -1,5 +1,5 @@
 """Imports every model so SQLAlchemy mappers and Alembic see all tables."""
-from app.attendance.models import AttendanceRecord  # noqa: F401
+from app.attendance.models import AttendanceRecord, RegularizationRequest  # noqa: F401
 from app.audit.models import AuditLog  # noqa: F401
 from app.auth.models import User  # noqa: F401
 from app.employees.models import Department, Employee  # noqa: F401

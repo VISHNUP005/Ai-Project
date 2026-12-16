@@ -115,5 +115,17 @@ def team_attendance(db: Session, actor: CurrentUser, day: date | None) -> list[A
     return repo.for_employees_on(db, [e.id for e in reports], day or clock.today_local())
 
 
+def create_regularization(db: Session, actor: CurrentUser, data):
+    raise NotImplementedError("REG-01..REG-03, REG-07: regularization requests are not implemented yet")
+
+
+def list_regularizations(db: Session, actor: CurrentUser, status):
+    raise NotImplementedError("Regularization listing is not implemented yet")
+
+
+def decide_regularization(db: Session, actor: CurrentUser, request_id: int, approve: bool, remark):
+    raise NotImplementedError("REG-04..REG-06, REG-08: regularization decisions are not implemented yet")
+
+
 def list_attendance(db: Session, params: PageParams, employee_id, start, end, status):
     return paginate(db, repo.filtered(employee_id, start, end, status), params)

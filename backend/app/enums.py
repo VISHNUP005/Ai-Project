@@ -36,6 +36,12 @@ class LeaveCode(str, Enum):
     UNPAID = "UNPAID"
 
 
+class RegularizationStatus(str, Enum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+
+
 class LeaveStatus(str, Enum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"

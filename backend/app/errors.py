@@ -32,6 +32,10 @@ def install_handlers(app: FastAPI) -> None:
         return JSONResponse(status_code=422, content=_body(
             "VALIDATION_ERROR", "Request validation failed", {"errors": jsonable_encoder(exc.errors())}))
 
+    @app.exception_handler(NotImplementedError)
+    async def _not_implemented(_: Request, exc: NotImplementedError):
+        return JSONResponse(status_code=501, content=_body("NOT_IMPLEMENTED", str(exc) or "Not implemented"))
+
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, exc: StarletteHTTPException):
         code = _STATUS_CODES.get(exc.status_code, "HTTP_ERROR")

@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.enums import AttendanceStatus, WorkMode
+from app.enums import AttendanceStatus, RegularizationStatus, WorkMode
 
 
 class CheckInRequest(BaseModel):
@@ -67,3 +67,39 @@ class AttendanceOut(BaseModel):
 
 class NotCheckedIn(BaseModel):
     status: Literal["NOT_CHECKED_IN"] = "NOT_CHECKED_IN"
+
+
+class RegularizationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    work_date: date
+    requested_check_in: datetime
+    requested_check_out: datetime
+    reason: str = Field(min_length=10, max_length=500)               # REG-01
+
+
+class RegularizationApprove(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    remark: str | None = Field(default=None, max_length=255)
+
+
+class RegularizationReject(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    remark: str = Field(min_length=1, max_length=255)                # REG-08
+
+
+class RegularizationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    employee_id: int
+    work_date: date
+    requested_check_in: datetime
+    requested_check_out: datetime
+    reason: str
+    status: RegularizationStatus
+    approver_id: int | None
+    decision_remark: str | None
+    decided_at: datetime | None

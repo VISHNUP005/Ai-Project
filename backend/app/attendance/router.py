@@ -4,9 +4,10 @@ from fastapi import APIRouter, Query
 
 from app.attendance import service
 from app.attendance.schemas import (AttendanceOut, CheckInRequest, CheckInResponse, CheckOutRequest,
-                                    CheckOutResponse, NotCheckedIn)
+                                    CheckOutResponse, NotCheckedIn, RegularizationApprove,
+                                    RegularizationCreate, RegularizationOut, RegularizationReject)
 from app.deps import DB, AnyUser, HRUp, ManagerUp
-from app.enums import AttendanceStatus
+from app.enums import AttendanceStatus, RegularizationStatus
 from app.pagination import Page, Pagination
 
 router = APIRouter(prefix="/attendance", tags=["attendance"])
@@ -46,3 +47,23 @@ def list_attendance(db: DB, actor: HRUp, params: Pagination, employee_id: int | 
     items, total = service.list_attendance(db, params, employee_id, from_, to, status)
     return Page[AttendanceOut](items=[AttendanceOut.model_validate(i) for i in items], total=total,
                                page=params.page, page_size=params.page_size)
+
+
+@router.post("/regularizations", response_model=RegularizationOut, status_code=201)
+def create_regularization(data: RegularizationCreate, db: DB, actor: AnyUser):
+    return service.create_regularization(db, actor, data)
+
+
+@router.get("/regularizations", response_model=list[RegularizationOut])
+def list_regularizations(db: DB, actor: AnyUser, status: RegularizationStatus | None = None):
+    return service.list_regularizations(db, actor, status)
+
+
+@router.post("/regularizations/{request_id}/approve", response_model=RegularizationOut)
+def approve_regularization(request_id: int, db: DB, actor: ManagerUp, data: RegularizationApprove | None = None):
+    return service.decide_regularization(db, actor, request_id, True, data.remark if data else None)
+
+
+@router.post("/regularizations/{request_id}/reject", response_model=RegularizationOut)
+def reject_regularization(request_id: int, data: RegularizationReject, db: DB, actor: ManagerUp):
+    return service.decide_regularization(db, actor, request_id, False, data.remark)

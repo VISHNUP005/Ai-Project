@@ -4,7 +4,7 @@ from sqlalchemy import Boolean, Date, Enum, Float, ForeignKey, String, UniqueCon
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base, TimestampMixin, UTCDateTime
-from app.enums import AttendanceStatus, WorkMode
+from app.enums import AttendanceStatus, RegularizationStatus, WorkMode
 
 
 class AttendanceRecord(TimestampMixin, Base):
@@ -30,3 +30,20 @@ class AttendanceRecord(TimestampMixin, Base):
     is_early_leave: Mapped[bool] = mapped_column(Boolean, default=False) # ATT-09
     is_regularized: Mapped[bool] = mapped_column(Boolean, default=False)
     flag: Mapped[str | None] = mapped_column(String(30))                 # ATT-13
+
+
+class RegularizationRequest(TimestampMixin, Base):
+    """Employee request to correct a day's attendance (REG-01 .. REG-08)."""
+    __tablename__ = "regularization_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    work_date: Mapped[date] = mapped_column(Date)
+    requested_check_in: Mapped[datetime] = mapped_column(UTCDateTime)    # REG-02
+    requested_check_out: Mapped[datetime] = mapped_column(UTCDateTime)   # REG-02
+    reason: Mapped[str] = mapped_column(String(500))                     # REG-01
+    status: Mapped[RegularizationStatus] = mapped_column(
+        Enum(RegularizationStatus, native_enum=False, length=20), default=RegularizationStatus.PENDING)
+    approver_id: Mapped[int | None] = mapped_column(ForeignKey("employees.id"))   # REG-04
+    decision_remark: Mapped[str | None] = mapped_column(String(255))     # REG-08
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
