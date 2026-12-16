@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.enums import LeaveCode, LeaveStatus
+from app.enums import LeaveCode, LeaveDuration, LeaveStatus
 
 
 class LeaveRequestCreate(BaseModel):
@@ -11,6 +11,7 @@ class LeaveRequestCreate(BaseModel):
     leave_type: LeaveCode
     start_date: date
     end_date: date
+    duration_type: LeaveDuration = LeaveDuration.FULL_DAY
     reason: str = Field(min_length=1, max_length=500)
     has_medical_certificate: bool = False
 
@@ -35,6 +36,7 @@ class LeaveRequestOut(BaseModel):
     leave_type: LeaveCode
     start_date: date
     end_date: date
+    duration_type: LeaveDuration
     total_days: float
     reason: str
     has_medical_certificate: bool

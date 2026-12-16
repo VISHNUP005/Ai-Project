@@ -43,6 +43,12 @@ class LeaveStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
+class LeaveDuration(str, Enum):
+    FULL_DAY = "FULL_DAY"
+    FIRST_HALF = "FIRST_HALF"
+    SECOND_HALF = "SECOND_HALF"
+
+
 class HolidayType(str, Enum):
     PUBLIC = "PUBLIC"
     OPTIONAL = "OPTIONAL"

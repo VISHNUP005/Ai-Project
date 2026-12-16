@@ -280,4 +280,4 @@ def test_LEAVE_16_service_boundary_is_inclusive(client, world, db):
 def test_unknown_leave_type_and_extra_fields_rejected(client, world):
     headers = world.h(world.emp)
     assert apply_leave(client, headers, "2026-12-21", "2026-12-21", "MATERNITY").status_code == 422
-    assert apply_leave(client, headers, "2026-12-21", "2026-12-21", duration_type="FIRST_HALF").status_code == 422
+    assert apply_leave(client, headers, "2026-12-21", "2026-12-21", unknown_field="x").status_code == 422

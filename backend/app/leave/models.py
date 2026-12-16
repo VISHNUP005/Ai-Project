@@ -4,7 +4,7 @@ from sqlalchemy import Boolean, Date, Enum, Float, ForeignKey, String, UniqueCon
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, TimestampMixin, UTCDateTime
-from app.enums import LeaveCode, LeaveStatus
+from app.enums import LeaveCode, LeaveDuration, LeaveStatus
 
 
 class LeaveType(TimestampMixin, Base):
@@ -40,6 +40,9 @@ class LeaveRequest(TimestampMixin, Base):
     leave_type_id: Mapped[int] = mapped_column(ForeignKey("leave_types.id"))
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date] = mapped_column(Date)
+    duration_type: Mapped[LeaveDuration] = mapped_column(
+        Enum(LeaveDuration, native_enum=False, length=20), default=LeaveDuration.FULL_DAY,
+        server_default=LeaveDuration.FULL_DAY.value)                     # LEAVE-07
     total_days: Mapped[float] = mapped_column(Float)                     # LEAVE-05
     reason: Mapped[str] = mapped_column(String(500))
     has_medical_certificate: Mapped[bool] = mapped_column(Boolean, default=False)  # LEAVE-06
