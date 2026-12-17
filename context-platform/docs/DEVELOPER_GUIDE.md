@@ -1,0 +1,66 @@
+# Developer guide: keeping the platform up to date
+
+Use this when a requirements document (BRD) is added or edited, or when a feature or code changes.
+You run **one command**; it does the checks, analysis and storing for you. It only *reads* your repo
+(never commits, pushes, merges or edits it).
+
+## 1. Start the services (once per day / after a reboot)
+```bash
+cd context-platform
+docker compose up -d        # Postgres (facts, graph) + Qdrant (vectors). Open Docker Desktop first if it is not running.
+open -a Ollama              # the local embedding model (qwen3-embedding:0.6b)
+```
+Check: `docker compose ps` shows both containers up.
+
+## 2. What changed? Run the matching command
+
+| You changed... | Run |
+|---|---|
+| A BRD / requirements `.md` (new or edited) | `uv run python scripts/sync.py path/to/BRD.md --collection <project-name>` |
+| Code: new feature, edit, new commit or branch | `uv run python scripts/sync.py path/to/repo --ref <branch>` |
+| Both | `uv run python scripts/sync.py path/to/repo --ref <branch> --docs path/to/BRD.md --collection <project-name>` |
+
+Example for the sample app:
+```bash
+uv run python scripts/sync.py ../hrms --ref main
+uv run python scripts/sync.py ../hrms/REQUIREMENTS.md --collection hrms_requirements
+```
+Use the same `--collection` name every time for the same project (re-running replaces that file's old chunks, so nothing is duplicated).
+Commit your code first: the platform analyzes **committed** code on the branch, not uncommitted edits.
+
+## 3. What the command does (in order)
+| Step | What | Where it is stored |
+|---|---|---|
+| 0 | Checks the services are running | - |
+| 1 | Safety scan: skips or redacts secrets, `.env`, keys, patient/production data; logs every file read | Postgres `audit` |
+| 2 | Analyze the code: routes, tables, schemas, business rules, who-calls-whom, each with file:line proof | in memory |
+| 3 | Store the dependency graph for that branch + commit | Postgres `graph` |
+| 4 | Vectorize the BRD: split into chunks, turn each into numbers with the local model | Qdrant |
+| 5 | Vectorize code | **not built yet (Phase 5)**; the command prints `NOT RUN` |
+
+It stops at the first failure and prints a summary. Re-running when nothing changed is safe.
+
+## 4. Check it worked
+```bash
+uv run python -m engine.graph snapshots ../hrms                    # each branch: "up to date" or STALE
+curl -s localhost:6333/collections/<project-name> | jq .result.points_count   # BRD chunks stored
+```
+`STALE` means the branch has new commits since it was indexed: run the sync again.
+
+## 5. Ask questions of what is stored
+```bash
+uv run python -m engine.graph status ../hrms --route "POST /api/v1/leave/requests"   # is it implemented / stub / merged?
+uv run python -m engine.graph status ../hrms --req LEAVE-07                          # is this requirement in code?
+uv run python -m engine.graph trace  ../hrms --ref main --route "POST /api/v1/leave/requests"   # handler -> functions -> tables -> rules
+uv run python -m engine.graph diff   ../hrms main feature/geofence                   # what a branch changed
+```
+
+## 6. If something goes wrong
+| Message | Fix |
+|---|---|
+| `not running: qdrant` / `postgres` | `docker compose up -d` |
+| `not running: ollama` | `open -a Ollama`, wait a few seconds |
+| Files `blocked` or `redacted` in step 1 | Working as intended (a secret or personal data was found). Remove it from the repo; do not work around it. |
+| `not indexed` when querying | Run the sync for that branch first |
+
+Remember: switching the embedding model means re-vectorizing everything. Keep different projects in different collections.

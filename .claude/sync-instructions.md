@@ -1,5 +1,7 @@
 # Sync instructions: what to do when a BRD, feature or code changes
 
+> Developers: see `context-platform/docs/DEVELOPER_GUIDE.md` for the plain step-by-step version.
+
 Rule for Claude Code in this project: **whenever the user adds a new BRD/requirement document, changes a feature,
 or adds/changes code, bring the platform's stores up to date by running the sync steps below, then report what happened.**
 Do not skip steps silently, and never index secrets or patient/production data.
