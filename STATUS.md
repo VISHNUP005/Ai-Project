@@ -107,3 +107,17 @@ Attempted and blocked: an UPDATE against the real audit table (to demo append-on
 
 ## Next steps
 1. User confirms Phase 3; then Phase 4: Postgres graph schema (nodes, edges, evidence, snapshots per branch/commit), load the facts, branch/status labels (contract found / backend found / committed / merged / verified / unknown). Open: baseline measurement on a real Flutter repo; Docker VM memory (8 GB).
+
+
+## 2026-12-17 Phase 4: graph and API mapping (backend side) - DONE
+| Item | Result |
+|---|---|
+| `engine/graph/build.py` | facts -> nodes/edges, every edge has file+line evidence and confidence; dangling edges dropped and counted (0 on HRMS); digests ignore line moves, detect logic edits |
+| `engine/graph/store.py` | Postgres schema `graph`: repos, snapshots (unique per repo+commit+analyzer+safety version, so loads are idempotent), snapshot_refs, nodes, edges, verifications; staleness check per ref |
+| `engine/graph/queries.py` | recursive-CTE reach/callers, route trace, routes reaching a table, requirement trace, branch diff |
+| `engine/graph/status.py` | per-branch labels: contract found / backend found (stub vs implemented) / committed / merged / contract verified / implementation status unknown, each with its basis; merged uses git ancestry or identical implementation on a fresh default branch |
+| CLI | `uv run python -m engine.graph load|snapshots|trace|callers|table|req|find|diff|status|verify` |
+| `scripts/sync.py` | the one command from `.claude/sync-instructions.md`; stops on first failure; reports step 5 as NOT RUN |
+| Tests | 195 pass (23 graph, 2 sync). SQL reach equals the Phase 3 chains for every route on all 4 branches; graph requirement statuses equal Phase 3 coverage; 6 mutations each caught |
+Known limits: stub detection only sees NotImplementedError / HTTP 501 within depth 1; "implemented" does not mean correct; verified needs an OpenAPI export (test oracle only so far); no Azure DevOps PR data yet (Phase 10).
+Next: Phase 5 (incremental indexing + code embeddings) - waiting for approval.
