@@ -1,0 +1,30 @@
+# Local-only services for the context platform. Ports bind to 127.0.0.1 only.
+services:
+  postgres:
+    image: postgres:16
+    container_name: ctx-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.4
+    container_name: ctx-qdrant
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${QDRANT_PORT}:6333"
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    mem_limit: 1g
