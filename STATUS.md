@@ -9,12 +9,13 @@ Last updated: 2026-12-16. Full design and decisions: `.claude/context.md` (impor
 - `CLAUDE.md` + `.claude/context.md` — session context. `STATUS.md` — this file.
 
 ## Current phase
-Phase 2 — Repo ingestion and safety: COMPLETE and verified (awaiting user confirmation to start Phase 3). Phase 1 — HRMS sample backend: COMPLETE. Phase 0 complete (benchmark-model availability check deferred to Phase 6).
+Phase 3 — Python backend analyzer: COMPLETE and verified (awaiting user confirmation to start Phase 4). Phase 2 — Repo ingestion and safety: COMPLETE. Phase 1 — HRMS sample backend: COMPLETE. Phase 0 complete (benchmark-model availability check deferred to Phase 6).
 
 ## Completed phases
 - Phase 0 — Setup and verification (2026-12-16)
 - Phase 1 — HRMS sample backend (2026-12-16)
 - Phase 2 — Repo ingestion and safety (2026-12-17)
+- Phase 3 — Python backend analyzer (2026-12-17)
 - Environment assessment and roadmap (2026-12-15)
 
 ## Completed tasks
@@ -92,6 +93,17 @@ Known limits: secret detection is pattern-based (no entropy scan, a default in `
 Operational: after reboot start Docker Desktop (`open -a Docker`), `docker compose up -d`, and Ollama if embeddings are needed.
 HRMS test-bed branches live only in local `hrms/.git`; GitHub copy has hrms `main` files as plain files. To refresh them: move `hrms/.git` aside, `git add hrms`, restore (see 2026-12-16 commit).
 
+## 2026-12-17 — Phase 3 complete: Python backend analyzer
+Code: `context-platform/engine/analyze.py` + `engine/analyzers/pybackend/` (project, structure, routes, rules, calls, compare, facts). Facts format: `context-platform/docs/FACTS.md`. Tests: 169 pass in total (46 new; ~50 s). No new packages.
+Run: `cd context-platform && uv run python -m engine.analyze ../hrms --ref main [--out facts.json] [--route "POST /api/v1/leave/requests"] [--openapi openapi.json] [--no-audit]`
+Design: purely static (`ast`), repository code is never imported or executed; reads only through Phase 2 (`scan_repo`), so excluded/blocked files are never analysed and every read is audited. FastAPI's OpenAPI and SQLAlchemy metadata are used only as a TEST oracle (`tests/oracle/hrms_oracle.py` runs the HRMS app in its own venv).
+Extracts: routes (prefixes resolved through include_router chains incl. loops), parameters/body/response/status, auth (security-scheme dependency = same signal FastAPI uses; role from `require_role(Role.X)` factory = medium), Pydantic schemas, enums, SQLAlchemy tables, validations (raise + guard + status/code/message), constants, rule-ID annotations, requirement coverage, call/reference edges, endpoint->service->repository->table chains.
+Results on HRMS: main = 58 modules, 176 functions, 55 classes, 37 routes (2 public), 31 schemas, 7 enums, 10 tables, 65 validations (40 without a rule ID), 156 rule mentions, 28 constants, ~450 edges, 0 unresolved. Full analysis takes ~2 s.
+Verification: static results equal FastAPI OpenAPI + SQLAlchemy metadata on all 4 branches (37/37/37/41 routes; 30 schemas, 7 enums, 10-11 tables, 100+ columns compared); the comparison catches 8 deliberate tamperings; every edge/rule/validation/constant/route/table cites a line whose text contains what is claimed; rule IDs equal an independent regex scan; 5 deliberate code breakages (mutations) were each caught by the tests.
+Branch truth found: geofence adds ATT-07 logic (+4 constants); half-day adds `duration_type` column but LEAVE-07 is only a declaration; regularization adds 4 routes + table, REG-* not implemented; main: REG-01..08 not referenced, ATT-07/ATT-12/LEAVE-07 only in a docstring range, every implemented rule has a test except ATT-11.
+Fixed during the phase: dependency factories (`require_role` returns `_check`) were not followed -> roles missing and a spurious `minimum` parameter; `ast.walk` Load-context crash; own-line `# RULE-ID` comments not linked to the guard's raise; unresolved router prefixes silently became "" (now shown as `«?»`, low confidence, listed under unresolved); coverage status "annotated" overstated stubs/declarations (now 6 distinct statuses).
+Known limits: see docs/FACTS.md (no type inference for calls on variables; mounts/websockets/class-based deps not handled; read vs write not proven; Python only).
+Attempted and blocked: an UPDATE against the real audit table (to demo append-only) was blocked by the permission classifier; dropped, covered by tests on a throwaway schema.
+
 ## Next steps
-1. User confirms Phase 2; then Phase 3 (Python backend analyzer: routes, services, repositories, models, rules via `ast` + OpenAPI + SQLAlchemy) reading only through `read_safe()`.
-2. Open: baseline measurement on a real Flutter repo; Docker VM memory (8 GB) setting.
+1. User confirms Phase 3; then Phase 4: Postgres graph schema (nodes, edges, evidence, snapshots per branch/commit), load the facts, branch/status labels (contract found / backend found / committed / merged / verified / unknown). Open: baseline measurement on a real Flutter repo; Docker VM memory (8 GB).
