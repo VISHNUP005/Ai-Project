@@ -73,7 +73,7 @@ class GitRepo:
         self._run("rev-parse", "--git-dir")  # fails if not a git repository
 
     # -- low level ---------------------------------------------------------
-    def _run(self, sub: str, *args: str) -> bytes:
+    def _exec(self, sub: str, *args: str) -> subprocess.CompletedProcess:
         if sub not in ALLOWED_SUBCOMMANDS:
             raise GitPolicyError(f"git subcommand not allowed (read-only layer): {sub}")
         for a in args:
@@ -91,7 +91,10 @@ class GitRepo:
             "GIT_TERMINAL_PROMPT": "0",
             "LC_ALL": "C",
         }
-        proc = subprocess.run(cmd, capture_output=True, env=env, timeout=GIT_TIMEOUT_S, shell=False)
+        return subprocess.run(cmd, capture_output=True, env=env, timeout=GIT_TIMEOUT_S, shell=False)
+
+    def _run(self, sub: str, *args: str) -> bytes:
+        proc = self._exec(sub, *args)
         if proc.returncode != 0:
             raise GitPolicyError(f"git {sub} failed: {proc.stderr.decode('utf-8', 'replace').strip()[:300]}")
         return proc.stdout
@@ -149,6 +152,16 @@ class GitRepo:
             h, when, who, subject = line.split("\x1f", 3)
             rows.append({"commit": h, "date": when, "author": who, "subject": subject})
         return rows
+
+    def is_ancestor(self, ancestor: str, descendant: str) -> bool:
+        """True when ``ancestor`` is contained in ``descendant``'s history (read-only ``merge-base --is-ancestor``:
+        exit 0 = yes, 1 = no, anything else is an error)."""
+        a, b = self.resolve(ancestor), self.resolve(descendant)
+        proc = self._exec("merge-base", "--is-ancestor", a, b)
+        if proc.returncode not in (0, 1):
+            raise GitPolicyError(f"git merge-base failed: {proc.stderr.decode('utf-8', 'replace').strip()[:300]}")
+        self._note("check_ancestry", f"{ancestor}<={descendant}", None, a)
+        return proc.returncode == 0
 
     def changed_files(self, old: str, new: str) -> list[tuple[str, str]]:
         """(status, path) between two refs, for incremental indexing later."""

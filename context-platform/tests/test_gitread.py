@@ -99,3 +99,16 @@ def test_changed_files_between_refs(make_repo):
     (repo / "a.py").write_text("x=2"); (repo / "n.py").write_text("n=1")
     git(repo, "add", "-A"); git(repo, "commit", "-m", "c")
     assert dict((p, s) for s, p in GitRepo(str(repo)).changed_files("main", "f")) == {"a.py": "M", "n.py": "A"}
+
+
+def test_is_ancestor_is_read_only_and_correct(make_repo):
+    repo = make_repo({"a.py": "x=1"})
+    git(repo, "checkout", "-b", "f")
+    (repo / "b.py").write_text("y=2"); git(repo, "add", "b.py"); git(repo, "commit", "-m", "b")
+    git(repo, "checkout", "main")
+    r = GitRepo(str(repo))
+    assert r.is_ancestor("main", "f") is True and r.is_ancestor("f", "main") is False and r.is_ancestor("main", "main") is True
+    git(repo, "merge", "--no-ff", "f", "-m", "merge")
+    assert GitRepo(str(repo)).is_ancestor("f", "main") is True
+    with pytest.raises(GitPolicyError):
+        r.is_ancestor("nope", "main")

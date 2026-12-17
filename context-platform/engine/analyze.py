@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import sys
 from collections import Counter, defaultdict
@@ -33,6 +34,7 @@ def _symbols(project: Project, kind_by_class: dict) -> tuple[list[dict], dict]:
             layers[fid] = mod.layer
             out.append({"id": fid, "kind": "method" if cls else "function", "name": fn.name, "qualname": qual,
                         "class": cls, "module": mod.name, "layer": mod.layer, "is_async": isinstance(fn, ast.AsyncFunctionDef),
+                        "body_sha": hashlib.sha256(ast.dump(fn).encode()).hexdigest()[:16],
                         "signature": f"({sig})" + (f" -> {ast.unparse(fn.returns)}" if fn.returns else ""),
                         "decorators": [ast.unparse(d) for d in fn.decorator_list],
                         "doc": (ast.get_docstring(fn) or "").split("\n")[0] or None,
@@ -42,7 +44,8 @@ def _symbols(project: Project, kind_by_class: dict) -> tuple[list[dict], dict]:
             if isinstance(node, ast.ClassDef):
                 cid = facts.cls_id(mod.name, name)
                 out.append({"id": cid, "kind": "class", "name": name, "qualname": name, "module": mod.name, "layer": mod.layer,
-                            "role": kind_by_class.get(cid, "class"), "bases": [ast.unparse(b) for b in node.bases],
+                            "role": kind_by_class.get(cid, "class"),
+                            "body_sha": hashlib.sha256(ast.dump(node).encode()).hexdigest()[:16], "bases": [ast.unparse(b) for b in node.bases],
                             "doc": (ast.get_docstring(node) or "").split("\n")[0] or None,
                             "evidence": facts.evidence(mod.path, node), "confidence": "high"})
     return sorted(out, key=lambda s: s["id"]), layers
@@ -100,23 +103,12 @@ def analyze_files(texts: dict[str, str], meta: dict, skipped: dict) -> dict:
     for t in test_refs:
         test_by_id[t["rule_id"]].append(t)
 
-    def status_of(kinds: Counter) -> str:
-        if kinds["behavior"]:
-            return "annotated_logic"
-        if kinds["stub"]:
-            return "annotated_stub_only"
-        if kinds["declaration"] or kinds["constant"]:
-            return "annotated_declaration_or_constant_only"
-        if kinds["doc"]:
-            return "mentioned_in_docstring_only"
-        return "docstring_range_only" if kinds["doc_range"] else "not_referenced_in_code"
-
     coverage = []
     for req in sorted(requirements, key=lambda r: r["id"]):
         refs = code_refs.get(req["id"], [])
         kinds = Counter(r["ref_kind"] for r in refs)
         coverage.append({
-            "requirement": req["id"], "code_status": status_of(kinds), "ref_kinds": dict(kinds),
+            "requirement": req["id"], "code_status": rules.coverage_status(kinds), "ref_kinds": dict(kinds),
             "files": sorted({r["file"] for r in refs if r["ref_kind"] not in ("doc_range",)}),
             "tests_mentioning": len(test_by_id.get(req["id"], [])),
             "test_files": sorted({t["file"] for t in test_by_id.get(req["id"], [])}),

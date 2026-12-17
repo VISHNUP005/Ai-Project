@@ -312,6 +312,19 @@ def extract_rules(project: Project, known_ids: set[str]) -> dict:
             "constants": sorted(constants, key=lambda c: c["id"])}
 
 
+def coverage_status(kinds) -> str:
+    """Requirement status from the kinds of places an ID is annotated (a Counter of ref_kind)."""
+    if kinds.get("behavior"):
+        return "annotated_logic"
+    if kinds.get("stub"):
+        return "annotated_stub_only"
+    if kinds.get("declaration") or kinds.get("constant"):
+        return "annotated_declaration_or_constant_only"
+    if kinds.get("doc"):
+        return "mentioned_in_docstring_only"
+    return "docstring_range_only" if kinds.get("doc_range") else "not_referenced_in_code"
+
+
 # ------------------------------------------------------------- test refs
 _TEST_ID = re.compile(r"(?<![A-Za-z0-9])([A-Z]{2,5})[-_](\d{2})(?!\d)")
 
