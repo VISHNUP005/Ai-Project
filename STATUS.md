@@ -121,3 +121,18 @@ Attempted and blocked: an UPDATE against the real audit table (to demo append-on
 | Tests | 195 pass (23 graph, 2 sync). SQL reach equals the Phase 3 chains for every route on all 4 branches; graph requirement statuses equal Phase 3 coverage; 6 mutations each caught |
 Known limits: stub detection only sees NotImplementedError / HTTP 501 within depth 1; "implemented" does not mean correct; verified needs an OpenAPI export (test oracle only so far); no Azure DevOps PR data yet (Phase 10).
 Next: Phase 5 (incremental indexing + code embeddings) - waiting for approval.
+
+
+## 2026-12-24 Phase 5: incremental code indexing and embeddings - DONE
+| Item | Result |
+|---|---|
+| `engine/index/chunks.py` | one chunk per function/method/class (decorators included); header has file/module/layer/signature/routes, no line numbers, so moved code is not a change; secret-like chunks withheld; long ones truncated with a visible marker |
+| `engine/index/indexer.py` | content-addressed Qdrant points: unchanged code is never re-embedded; payload `commits` + `locations` tag each chunk with the commits it exists in; cleanup of a ref's old commit (unless another ref uses it) and deletion of vanished code; model-mismatch guard |
+| Search | `--search` is restricted to the commit a ref was indexed at, reports STALE if the branch moved, wraps hits as untrusted, flags injection-like text |
+| State | Postgres schema `index_state` (ref -> indexed commit) |
+| `sync.py` | step 5 now real; `--skip-embed`, `--code-collection` |
+| Real run (HRMS) | main 231 chunks; re-run embedded 0; geofence branch embedded 4, reused 229 |
+| Tests | 210 pass (15 new, fake embedder, throwaway collection); 8 mutations: 7 caught, 1 equivalent |
+Not built: local overlay for uncommitted edits (only committed code is indexed); Python only (Dart in Phase 9). Collections `hrms_code` (half-day branch) exist from testing.
+Incident: Docker Desktop stopped mid-session; restart it and Ollama after a reboot.
+Next: Phase 6 (embedding benchmark; Jina v2 code may need PyTorch ~2 GB: will ask first) - waiting for approval.

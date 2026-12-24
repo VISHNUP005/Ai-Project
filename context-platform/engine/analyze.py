@@ -145,7 +145,7 @@ def analyze_files(texts: dict[str, str], meta: dict, skipped: dict) -> dict:
     return result
 
 
-def analyze_repo(repo_path: str, ref: str, audit: AuditLog | None = None) -> dict:
+def analyze_repo(repo_path: str, ref: str, audit: AuditLog | None = None, *, with_texts: bool = False):
     scan = scan_repo(repo_path, ref, audit, keep_text=True)
     texts = {d.path: d.text for d in scan.decisions if d.status in ("allowed", "redacted") and d.text is not None}
     skipped: dict = defaultdict(list)
@@ -156,7 +156,8 @@ def analyze_repo(repo_path: str, ref: str, audit: AuditLog | None = None) -> dic
             skipped[f"role:{classify_role(d.path)}"].append(d.path)
     meta = {"repo": scan.repo, "ref": ref, "commit": scan.commit, "scan_run_id": scan.run_id,
             "safety_rules_version": scan.rules_version, "scan_counts": scan.counts}
-    return analyze_files(texts, meta, {k: sorted(v) for k, v in sorted(skipped.items())})
+    result = analyze_files(texts, meta, {k: sorted(v) for k, v in sorted(skipped.items())})
+    return (result, texts) if with_texts else result      # texts are the released (redacted) contents
 
 
 # ---------------------------------------------------------------- CLI

@@ -36,12 +36,13 @@ Commit your code first: the platform analyzes **committed** code on the branch, 
 | 2 | Analyze the code: routes, tables, schemas, business rules, who-calls-whom, each with file:line proof | in memory |
 | 3 | Store the dependency graph for that branch + commit | Postgres `graph` |
 | 4 | Vectorize the BRD: split into chunks, turn each into numbers with the local model | Qdrant |
-| 5 | Vectorize code | **not built yet (Phase 5)**; the command prints `NOT RUN` |
+| 5 | Vectorize code: one chunk per function/class; only changed chunks are re-embedded; tagged with the commit | Qdrant `<repo>_code` (name it with `--code-collection`) |
 
 It stops at the first failure and prints a summary. Re-running when nothing changed is safe.
 
 ## 4. Check it worked
 ```bash
+uv run python -m engine.index ../hrms --status                    # code vectors: each branch up to date or STALE
 uv run python -m engine.graph snapshots ../hrms                    # each branch: "up to date" or STALE
 curl -s localhost:6333/collections/<project-name> | jq .result.points_count   # BRD chunks stored
 ```
@@ -53,6 +54,9 @@ uv run python -m engine.graph status ../hrms --route "POST /api/v1/leave/request
 uv run python -m engine.graph status ../hrms --req LEAVE-07                          # is this requirement in code?
 uv run python -m engine.graph trace  ../hrms --ref main --route "POST /api/v1/leave/requests"   # handler -> functions -> tables -> rules
 uv run python -m engine.graph diff   ../hrms main feature/geofence                   # what a branch changed
+```
+
+uv run python -m engine.index ../hrms --ref main --search "reject leave over the limit"   # find code by meaning (candidates, not proof)
 ```
 
 ## 6. If something goes wrong

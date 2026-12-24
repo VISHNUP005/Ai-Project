@@ -3,8 +3,8 @@
   uv run python scripts/sync.py <repo-dir | doc.md> [--ref BRANCH] [--collection NAME] [--skip-embed]
 
   doc.md   -> 0 services, 4 vectorize the document into Qdrant
-  repo dir -> 0 services, 1 safety scan, 2 analyze, 3 graph load; with --docs also 4 for each listed .md file
-Stops at the first failing step. Step 5 (code vectorization) does not exist yet and is reported as NOT RUN.
+  repo dir -> 0 services, 1 safety scan, 2 analyze, 3 graph load, [4 for each --docs file], 5 vectorize code
+Stops at the first failing step. --skip-embed leaves out steps 4 and 5 (no Ollama needed); skipped steps are listed as SKIPPED.
 Read-only toward repositories.
 """
 from __future__ import annotations
@@ -49,6 +49,8 @@ def main(argv=None) -> int:
     ap.add_argument("--ref", default="HEAD", help="branch/commit to analyze (repositories)")
     ap.add_argument("--collection", default="hrms_requirements", help="Qdrant collection for documents")
     ap.add_argument("--docs", nargs="*", default=[], help="also vectorize these .md files (repositories)")
+    ap.add_argument("--code-collection", help="Qdrant collection for code vectors (default <repo-name>_code)")
+    ap.add_argument("--skip-embed", action="store_true", help="do not vectorize (steps 4 and 5)")
     ap.add_argument("--no-audit", action="store_true")
     a = ap.parse_args(argv)
     target = Path(a.target).resolve()
@@ -72,7 +74,7 @@ def main(argv=None) -> int:
     q, o = f"http://localhost:{env.get('QDRANT_PORT', '6333')}/collections", env.get("OLLAMA_URL", "http://localhost:11434") + "/api/tags"
 
     def services():
-        need = {"qdrant": q, "ollama": o} if is_doc else {"qdrant": q}
+        need = {"qdrant": q, "ollama": o} if (is_doc or not a.skip_embed) else {"qdrant": q}
         down = [n for n, u in need.items() if not _up(u)]
         rc, out = _run(py + ["engine.graph", "snapshots", str(ROOT)] ) if not is_doc else (0, "")
         pg_ok = is_doc or "cannot reach" not in out
@@ -94,11 +96,16 @@ def main(argv=None) -> int:
         ok = step("1 safety scan", lambda: (lambda r: (r[0] == 0, r[1]))(_run(py + ["engine.scan", str(target), "--ref", a.ref] + aud)))
         ok = ok and step("2 analyze", lambda: (lambda r: (r[0] == 0, r[1]))(_run(py + ["engine.analyze", str(target), "--ref", a.ref] + aud)))
         ok = ok and step("3 graph load", lambda: (lambda r: (r[0] == 0, r[1]))(_run(py + ["engine.graph", "load", str(target), "--ref", a.ref] + aud)))
-        for d in a.docs:
-            ok = ok and step(f"4 vectorize {Path(d).name}", vectorize(Path(d).resolve()))
-    if ok and not is_doc:
-        results.append(("5 vectorize code", "NOT RUN", "not built yet (Phase 5): code is analysed and in the graph, but not searchable by meaning"))
-        print("[--] 5 vectorize code: not built yet (Phase 5)")
+        if a.skip_embed:
+            for n in ("4 vectorize documents", "5 vectorize code"):
+                results.append((n, "SKIPPED", "--skip-embed"))
+                print(f"[--] {n}: skipped (--skip-embed)")
+        elif ok:
+            for d in a.docs:
+                ok = ok and step(f"4 vectorize {Path(d).name}", vectorize(Path(d).resolve()))
+            col = ["--collection", a.code_collection] if a.code_collection else []
+            ok = ok and step("5 vectorize code", lambda: (lambda r: (r[0] == 0, r[1]))(
+                _run(py + ["engine.index", str(target), "--ref", a.ref] + col + (["--no-audit"] if a.no_audit else []))))
     print("\nSUMMARY")
     for n, s, d in results:
         print(f"  {s:8} {n}")
