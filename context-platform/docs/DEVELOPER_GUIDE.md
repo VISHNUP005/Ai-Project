@@ -54,8 +54,6 @@ uv run python -m engine.graph status ../hrms --route "POST /api/v1/leave/request
 uv run python -m engine.graph status ../hrms --req LEAVE-07                          # is this requirement in code?
 uv run python -m engine.graph trace  ../hrms --ref main --route "POST /api/v1/leave/requests"   # handler -> functions -> tables -> rules
 uv run python -m engine.graph diff   ../hrms main feature/geofence                   # what a branch changed
-```
-
 uv run python -m engine.index ../hrms --ref main --search "reject leave over the limit"   # find code by meaning (candidates, not proof)
 ```
 
