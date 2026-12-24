@@ -1,0 +1,258 @@
+{
+ "repo": "../hrms",
+ "ref": "main",
+ "commit": "61513e8053b9c28c26a6b331c984c2bff44f8807",
+ "chunks": 231,
+ "runs": {
+  "keyword BM25 (no model)": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.235,
+    "hit@5": 0.471,
+    "recall@5": 0.373,
+    "recall@10": 0.466,
+    "MRR": 0.328
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.529,
+    "hit@5": 0.912,
+    "recall@5": 0.897,
+    "recall@10": 0.956,
+    "MRR": 0.681
+   }
+  },
+  "qwen3-embedding:0.6b": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.647,
+    "hit@5": 0.824,
+    "recall@5": 0.745,
+    "recall@10": 0.868,
+    "MRR": 0.744
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.529,
+    "hit@5": 0.912,
+    "recall@5": 0.887,
+    "recall@10": 0.956,
+    "MRR": 0.694
+   }
+  },
+  "qwen3-embedding:0.6b + instruction": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.706,
+    "hit@5": 0.941,
+    "recall@5": 0.841,
+    "recall@10": 0.926,
+    "MRR": 0.793
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.5,
+    "hit@5": 0.853,
+    "recall@5": 0.828,
+    "recall@10": 0.926,
+    "MRR": 0.669
+   }
+  },
+  "nomic-embed-text": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.471,
+    "hit@5": 0.853,
+    "recall@5": 0.752,
+    "recall@10": 0.816,
+    "MRR": 0.601
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.324,
+    "hit@5": 0.706,
+    "recall@5": 0.657,
+    "recall@10": 0.775,
+    "MRR": 0.478
+   }
+  },
+  "mxbai-embed-large": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.441,
+    "hit@5": 0.824,
+    "recall@5": 0.721,
+    "recall@10": 0.782,
+    "MRR": 0.618
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.412,
+    "hit@5": 0.912,
+    "recall@5": 0.887,
+    "recall@10": 0.902,
+    "MRR": 0.603
+   }
+  },
+  "unclemusclez/jina-embeddings-v2-base-code": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.5,
+    "hit@5": 0.765,
+    "recall@5": 0.642,
+    "recall@10": 0.765,
+    "MRR": 0.605
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.441,
+    "hit@5": 0.794,
+    "recall@5": 0.77,
+    "recall@10": 0.882,
+    "MRR": 0.599
+   }
+  },
+  "hybrid: BM25 + qwen3-embedding:0.6b": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.382,
+    "hit@5": 0.676,
+    "recall@5": 0.608,
+    "recall@10": 0.652,
+    "MRR": 0.495
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.559,
+    "hit@5": 0.912,
+    "recall@5": 0.882,
+    "recall@10": 0.971,
+    "MRR": 0.716
+   }
+  },
+  "hybrid: BM25 + qwen3-embedding:0.6b + instruction": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.412,
+    "hit@5": 0.676,
+    "recall@5": 0.598,
+    "recall@10": 0.681,
+    "MRR": 0.523
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.471,
+    "hit@5": 0.912,
+    "recall@5": 0.868,
+    "recall@10": 0.971,
+    "MRR": 0.672
+   }
+  },
+  "hybrid: BM25 + nomic-embed-text": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.265,
+    "hit@5": 0.735,
+    "recall@5": 0.613,
+    "recall@10": 0.652,
+    "MRR": 0.441
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.353,
+    "hit@5": 0.853,
+    "recall@5": 0.814,
+    "recall@10": 0.882,
+    "MRR": 0.559
+   }
+  },
+  "hybrid: BM25 + mxbai-embed-large": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.324,
+    "hit@5": 0.676,
+    "recall@5": 0.534,
+    "recall@10": 0.637,
+    "MRR": 0.448
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.441,
+    "hit@5": 0.912,
+    "recall@5": 0.882,
+    "recall@10": 0.971,
+    "MRR": 0.665
+   }
+  },
+  "hybrid: BM25 + unclemusclez/jina-embeddings-v2-base-code": {
+   "B paraphrased": {
+    "queries": 34,
+    "hit@1": 0.441,
+    "hit@5": 0.735,
+    "recall@5": 0.588,
+    "recall@10": 0.652,
+    "MRR": 0.541
+   },
+   "A from-requirements": {
+    "queries": 34,
+    "hit@1": 0.559,
+    "hit@5": 0.912,
+    "recall@5": 0.897,
+    "recall@10": 0.956,
+    "MRR": 0.708
+   }
+  }
+ },
+ "models": {
+  "qwen3-embedding:0.6b": {
+   "mem": {
+    "ollama_process_rss_mb": 37
+   },
+   "dim": 1024,
+   "embed_docs_seconds": 0.0,
+   "latency": {
+    "median_ms": 43,
+    "p95_ms": 58
+   }
+  },
+  "nomic-embed-text": {
+   "mem": {
+    "loaded_mb": 336,
+    "vram_mb": 336,
+    "ollama_process_rss_mb": 1424
+   },
+   "dim": 768,
+   "embed_docs_seconds": 20.6,
+   "latency": {
+    "median_ms": 27,
+    "p95_ms": 43
+   }
+  },
+  "mxbai-embed-large": {
+   "mem": {
+    "loaded_mb": 625,
+    "vram_mb": 625,
+    "ollama_process_rss_mb": 2044
+   },
+   "dim": 1024,
+   "embed_docs_seconds": 26.8,
+   "latency": {
+    "median_ms": 38,
+    "p95_ms": 54
+   }
+  },
+  "unclemusclez/jina-embeddings-v2-base-code": {
+   "mem": {
+    "loaded_mb": 337,
+    "vram_mb": 337,
+    "ollama_process_rss_mb": 1316
+   },
+   "dim": 768,
+   "embed_docs_seconds": 6.9,
+   "latency": {
+    "median_ms": 27,
+    "p95_ms": 41
+   }
+  }
+ }
+}

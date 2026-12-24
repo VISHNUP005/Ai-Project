@@ -138,5 +138,6 @@ Incident: Docker Desktop stopped mid-session; restart it and Ollama after a rebo
 Next: Phase 6 (embedding benchmark; Jina v2 code may need PyTorch ~2 GB: will ask first) - waiting for approval.
 
 
-## 2026-12-24 Phase 6: embedding benchmark - IN PROGRESS
-Built `scripts/benchmark.py`, `bench/hrms_queries.json` (34 paraphrase queries), results in `docs/benchmarks/`. Qwen3 baseline done: on paraphrased queries Qwen3 + instruction MRR 0.79 vs BM25 0.33; on requirement-worded queries BM25 equals Qwen3 (MRR ~0.68); naive BM25+vector fusion is worse than vectors alone on paraphrases. Challenger models (nomic-embed-text, mxbai-embed-large, Jina v2 code via Ollama) NOT downloaded: waiting for approval. Full write-up of all phases: `PHASEDOCUMENTATION.md`.
+## 2026-12-24 Phase 6: embedding benchmark - DONE (on HRMS)
+Harness `scripts/benchmark.py`, queries `bench/hrms_queries.json`, results `docs/benchmarks/hrms_models_compare.json`. Compared Qwen3-Embedding-0.6B, nomic-embed-text, mxbai-embed-large, Jina v2 base code (community Ollama build) and BM25. Decision: KEEP Qwen3-Embedding-0.6B + query instruction (paraphrase MRR 0.79 vs 0.60-0.62 for the others; BM25 0.33; naive BM25+vector fusion worse than vectors alone). Installed with approval: 3 extra Ollama models, 1.2 GB (removable with `ollama rm`). Caveats: 231 chunks, own queries; repeat on a real repo before relying on it. Phase 7 must add the query instruction at search time. Full write-up: `PHASEDOCUMENTATION.md`.
+Next: Phase 7 (retrieval + token optimiser) - waiting for approval; open: baseline measurement on a real repo.

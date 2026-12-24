@@ -1,6 +1,6 @@
 # Project Context — AI Development Context Intelligence Platform
 
-Last updated: 2026-12-16. Companion file: `../STATUS.md` (progress tracker). Phases 0-5 are done (see STATUS.md); this file records goals, decisions and the plan agreed so far.
+Last updated: 2026-12-16. Companion file: `../STATUS.md` (progress tracker). Phases 0-6 are done (see STATUS.md); this file records goals, decisions and the plan agreed so far.
 
 ## 1. Goal
 Build a local platform that automatically gives Claude Code the relevant, verified context about an existing codebase when a developer gives a feature requirement. This should cut manual explanation, repeated code exploration, duplicate implementations and token use.
@@ -21,6 +21,7 @@ Real target: a Flutter + backend monorepo on Azure DevOps (candidate Flutter clo
 ## 3. Scope changes (latest first)
 | Date | Decision |
 |---|---|
+| 2026-12-24 | Embedding benchmark (HRMS): keep Qwen3-Embedding-0.6B with query instruction; Jina v2 code, nomic, mxbai did not beat it. Repeat on a real repo before relying on it. |
 | 2026-12-15 | Dashboard (Flutter Web) dropped for now. Engine still exposes `/health`, `/stats`, FastAPI `/docs`. |
 | 2026-12-15 | .NET/Roslyn dropped. Backend is Python FastAPI only. Backend analysis via Python `ast` + FastAPI OpenAPI + SQLAlchemy models. |
 | 2026-12-15 | Test app = basic HRMS (FastAPI backend first, Flutter client later). |

@@ -37,7 +37,7 @@ Last updated: 2026-12-24. GitHub: https://github.com/VISHNUP005/Ai-Project (bran
 | 3 | Python backend analyzer | done |
 | 4 | Graph and API mapping (backend side) | done |
 | 5 | Incremental code indexing and embeddings | done |
-| 6 | Embedding model benchmark | **in progress** (harness and Qwen3 baseline done; challenger models need your approval to download) |
+| 6 | Embedding model benchmark | done (decision: keep Qwen3-Embedding-0.6B with the query instruction; real-repo confirmation still pending) |
 | 7 | Retrieval and token optimiser | not started |
 | 8 | Claude Code hook and the 8-tool MCP server | not started |
 | 9 | Flutter HRMS client, Dart analyzer, cross-platform mapping | later |
@@ -170,7 +170,7 @@ Example result: `POST /api/v1/attendance/regularizations` -> "not on main; found
 **Limits.** Only committed code is indexed (no overlay for uncommitted edits yet); Python only (Dart in Phase 9). Docker Desktop stopped once mid-phase; services must be restarted after a reboot.
 
 ---
-## Phase 6: Embedding model benchmark (in progress, 2026-12-24)
+## Phase 6: Embedding model benchmark (2026-12-24)
 **Purpose.** Decide with data which retrieval method to keep, and whether embeddings earn their place.
 
 **Built:** `scripts/benchmark.py` (read-only), `bench/hrms_queries.json` (34 hand-written paraphrase queries), results in `docs/benchmarks/hrms_qwen3_baseline.json`.
@@ -189,14 +189,29 @@ Example result: `POST /api/v1/attendance/regularizations` -> "not on main; found
 | Hybrid BM25 + Qwen3 + instruction | 0.68 | 0.52 | 0.91 | 0.67 |
 Cost: query embedding median 52 ms (p95 65 ms); the model uses about 1.2 GB RAM while loaded; embedding the 231 chunks took about 15 s.
 
-**What this says (and does not say)**
+**What this says (and does not say), from the Qwen3 baseline run**
 - When the requirement uses the code's own words, a plain keyword search is as good as the embedding model (set A). That is the warning in the design: embeddings are only worth it if they win on paraphrases.
 - When it does not (set B, the realistic case: a product requirement vs. code), embeddings win clearly: MRR 0.74-0.79 vs 0.33, and the instruction prefix helps there (it slightly hurts set A).
 - A naive hybrid (equal-weight rank fusion) is **worse** than the embedding alone on paraphrases, because the weak keyword ranking drags it down. It should not be adopted as is; Phase 7 should weight it or use keywords only for exact identifiers and rule IDs.
 - Two paraphrase queries still miss the top 5 ("keep a record of who changed what for compliance", "only HR staff and administrators may call this endpoint"): such cross-cutting code is exactly where the graph (Phase 4) should supply facts that search cannot.
 - Caveats: 34 queries on a 231-chunk app that I know well; the paraphrases were written by me. The numbers are indicative, not proof. The real test needs real PatientApp queries, which also needs Dart support (Phase 9) or a backend repo.
 
-**Not done yet:** challenger models. Ollama can serve other embedding models without PyTorch (candidates: `nomic-embed-text` ~274 MB, `mxbai-embed-large` ~670 MB, a community Jina v2 code build ~300 MB). **I will not download any until you approve.** Also pending: a latency/RAM table for challengers, a decision recorded in `STATUS.md`, and 30-50 queries from a real repo.
+**Challenger models (downloaded with your approval, through Ollama, no PyTorch; 1.2 GB on disk):** `nomic-embed-text` (274 MB), `mxbai-embed-large` (669 MB), `unclemusclez/jina-embeddings-v2-base-code` (322 MB, a community build of Jina v2 code). Same corpus, same queries, same metrics (`docs/benchmarks/hrms_models_compare.json`).
+
+| Model | Dim | Set B hit@5 | Set B MRR | Set A hit@5 | Set A MRR | Query median / p95 | RAM loaded | Embed 231 chunks |
+|---|---|---|---|---|---|---|---|---|
+| Keyword BM25 (no model) | - | 0.47 | 0.33 | 0.91 | 0.68 | - | 0 | - |
+| **Qwen3-Embedding-0.6B + instruction** | 1024 | **0.94** | **0.79** | 0.85 | 0.67 | 43 / 58 ms | ~1.2 GB | ~15 s |
+| Qwen3-Embedding-0.6B plain | 1024 | 0.82 | 0.74 | 0.91 | 0.69 | same | same | same |
+| nomic-embed-text | 768 | 0.85 | 0.60 | 0.71 | 0.48 | 27 / 43 ms | 336 MB | 21 s |
+| mxbai-embed-large | 1024 | 0.82 | 0.62 | 0.91 | 0.60 | 38 / 54 ms | 625 MB | 27 s |
+| Jina v2 base code (community) | 768 | 0.77 | 0.60 | 0.79 | 0.60 | 27 / 41 ms | 337 MB | 7 s |
+
+**Decision: keep Qwen3-Embedding-0.6B and use the query instruction** ("Instruct: Given a software feature requirement, retrieve the code that implements it"). It has the best ranking on the realistic paraphrase set (MRR 0.79 vs 0.60-0.62 for the others) and the others do not beat it anywhere that matters. The code-specialised Jina model did **not** win on this data; the smaller models are faster and lighter (about half the RAM) but rank noticeably worse. Every fusion with keyword search was worse than the best single model on paraphrases.
+Caveats: one small app (231 chunks), queries I wrote; mxbai has a 512-token window so long chunks are truncated by the model; the community Jina build may differ from the official one. **Before relying on this for the real project, repeat the benchmark with 30-50 labelled queries from a real repository** (PatientApp needs Dart support, Phase 9, or a backend repo). The harness takes any repo and query file (`--queries`).
+Not changed: the Phase 5 indexer does not yet add the query instruction at search time; Phase 7 should (documents stay un-prefixed, so no re-indexing is needed).
+The three challenger models can be deleted to free 1.2 GB (`ollama rm <name>`); they are only needed to re-run this comparison.
+
 **Switching models** only means re-indexing into a new collection (vectors from different models are not comparable; the indexer refuses to mix them).
 
 ---
