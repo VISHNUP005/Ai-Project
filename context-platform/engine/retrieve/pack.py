@@ -99,7 +99,7 @@ def retrieve(repo_path: str, ref: str, prompt: str, budget: int = 4000, collecti
     store, state = store or GraphStore(), state or IndexState()
     collection = collection or indexer.default_collection(repo)
     qhash = hashlib.sha256(prompt.encode()).hexdigest()[:12]
-    git = GitRepo(repo)
+    git = GitRepo(repo, memo=True)      # one pack = one moment in time: share git answers between the routes
     head = git.resolve(ref)
     result = {"inject": False, "reason": "", "text": "", "tokens_estimate": 0, "budget": budget, "ref": ref, "head": head, "commit": None,
               "stale": None, "seeds": [], "included_symbols": [], "snippet_symbols": [], "omitted": [], "missing": [], "channels": {},
@@ -264,7 +264,7 @@ def retrieve(repo_path: str, ref: str, prompt: str, budget: int = 4000, collecti
             node = _nodes(store, conn, sid, [rt])[rt]
             mentioned |= {n for n, _ in t["functions"]}
             p = node["props"]
-            st = gstatus.route_status(store, repo, rt)
+            st = gstatus.route_status(store, repo, rt, git=git)
             here = next((b for b in st["branches"] if b["ref"] == ref), None)
             labels = " | ".join(here["labels"]) if here else "unknown"
             others = [f"{b['ref']} ({'; '.join(b['labels'][-2:])})" for b in st["branches"] if b["ref"] != ref and b["contract_found"] and

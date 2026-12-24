@@ -9,7 +9,7 @@ Last updated: 2026-12-16. Full design and decisions: `.claude/context.md` (impor
 - `CLAUDE.md` + `.claude/context.md` — session context. `STATUS.md` — this file.
 
 ## Current phase
-Phase 3 — Python backend analyzer: COMPLETE and verified (awaiting user confirmation to start Phase 4). Phase 2 — Repo ingestion and safety: COMPLETE. Phase 1 — HRMS sample backend: COMPLETE. Phase 0 complete (benchmark-model availability check deferred to Phase 6).
+Phase 8 (hook + 8-tool MCP server): BUILT and tested in isolation (259+ tests pass), NOT YET CONNECTED to Claude Code: connecting writes `.claude/settings.json` and `.mcp.json`, which needs the user's approval of the diff. Phases 0-7 complete (see the dated sections below).
 
 ## Completed phases
 - Phase 0 — Setup and verification (2026-12-16)
@@ -73,7 +73,7 @@ Phase 3 — Python backend analyzer: COMPLETE and verified (awaiting user confir
 - Anaconda Python is first on PATH. Always run through `uv run`.
 - Docker Desktop VM defaults to 8 GB of the 16 GB RAM; consider lowering to 3–4 GB in Docker Desktop > Settings > Resources. Docker quit once unexpectedly during first launch; second launch was stable.
 - Ollama is started manually (`/Applications/Ollama.app/Contents/Resources/ollama serve`); not yet a login item. Docker containers use restart: unless-stopped.
-- Timeout units for hook `timeout` stated as seconds in docs but not explicitly confirmed; test with a real hook in Phase 8. Settings page not fetched.
+- Hook `timeout` is in seconds per the docs read in Phase 0; still to be confirmed by a live run once the hook is connected (the hook also has its own 1.8 s watchdog, so a wrong unit cannot hang a prompt).
 
 ## 2026-12-17 — Phase 2 complete: repository ingestion and safety
 Code: `context-platform/engine/` (stdlib + psycopg), tests in `context-platform/tests/` (123 pass, ~30 s). GitHub: https://github.com/VISHNUP005/Ai-Project (main). Commit/push after every change (user instruction, 2026-12-17).
@@ -145,3 +145,11 @@ Next: Phase 7 (retrieval + token optimiser) - waiting for approval; open: baseli
 
 ## 2026-12-24 Phase 7: retrieval and token optimiser - DONE (on HRMS)
 `engine/retrieve/` (analyze, tokens, pack, CLI): intent gate, exact + semantic candidates, graph expansion, priority packing into a token budget, always-present MISSING/UNVERIFIED section, one untrusted envelope, audit (prompt hash only), cache keyed on branch head. Run: `uv run python -m engine.retrieve <repo> --ref main "requirement" --budget 4000`. Eval (`scripts/eval_retrieval.py`): graph raises any-recall 0.78 -> 0.87 (paraphrases) and 0.74 -> 0.92 (requirement wording); 12/12 unrelated prompts inject nothing; 227 tests pass; 8/9 mutations caught. HONEST: no token savings shown on HRMS (pack ~ cost of reading the right files); needs a large real repo. Not built: uncommitted-edit overlay, Dart. Next: Phase 8 (hook + 8-tool MCP) - waiting for approval; open: PatientApp baseline.
+
+## 2026-12-24 Phase 8: hook + 8-tool MCP server - BUILT, NOT YET CONNECTED
+New: `engine/registry.py` (only repos in `config/repos.json` can be read), `engine/tools.py` (the 8 tools), `engine/mcp_server.py` + `mcp_server/server.py` (stdio JSON-RPC, no SDK, no new dependency), `engine/hook.py` + `hooks/user_prompt_submit.py`, `config/*.example.json`. Tests: `tests/test_phase8.py` (33); full suite 259 + 1 passing; 12/12 effective mutations caught (one survivor was a faulty mutation and exposed a test gap, now closed).
+- Hook: fails open (any error/timeout = inject nothing, exit 0), 1.8 s watchdog, off switch (`CTX_HOOK=off` or `python -m engine.hook off`), slash commands and non-feature prompts skipped, output kept under Claude Code's 10,000 character cap by rebuilding smaller (never truncating), log holds a prompt hash and timings only. Measured on HRMS: 0.78 s for a feature prompt, 0.17 s for a non-feature prompt, 0.03 s outside a registered repo.
+- MCP: the 8 agreed tools, read-only, every result wrapped as untrusted data and flagged with `ref`, `commit`, `stale`; every call audited with a query hash; no audit = no access. Ran all 8 over real stdio against HRMS.
+- Speed fix: git answers are shared within one pack (`GitRepo(memo=True)`): 1.4 s -> 0.78 s with identical output.
+- NOT done: writing `.claude/settings.json` / `.mcp.json` (needs approval), a live test inside Claude Code, a local overlay for uncommitted edits, Dart.
+- Activate (after approval): `config/claude-settings.example.json` -> `.claude/settings.json`, `config/mcp.example.json` -> `.mcp.json`; register the repo: `uv run python -m engine.hook register ../hrms --ref main`.

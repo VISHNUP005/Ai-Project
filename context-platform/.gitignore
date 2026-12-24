@@ -3,3 +3,5 @@
 data/
 logs/
 __pycache__/
+config/repos.json
+config/hook.off

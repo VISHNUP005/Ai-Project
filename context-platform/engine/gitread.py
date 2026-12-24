@@ -65,9 +65,12 @@ AccessHook = Callable[[str, str | None, str | None, str | None], None]
 
 
 class GitRepo:
-    def __init__(self, path: str, on_access: AccessHook | None = None):
+    def __init__(self, path: str, on_access: AccessHook | None = None, memo: bool = False):
+        """``memo=True`` remembers ref resolutions and ancestry answers for the life of this object. Use it only for one
+        short operation (e.g. building one context pack): a long-lived memoised object would report stale branch heads."""
         self.path = os.path.abspath(path)
         self._on_access = on_access
+        self._memo: dict | None = {} if memo else None
         if not os.path.isdir(self.path):
             raise GitPolicyError(f"not a directory: {self.path}")
         self._run("rev-parse", "--git-dir")  # fails if not a git repository
@@ -113,9 +116,13 @@ class GitRepo:
     def resolve(self, ref: str) -> str:
         """Full commit SHA for a branch/tag/commit; raises if it does not exist."""
         self._check_ref(ref)
+        if self._memo is not None and ("r", ref) in self._memo:
+            return self._memo[("r", ref)]
         out = self._run("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
         sha = out.decode().strip()
         self._note("resolve_ref", ref, None, sha)
+        if self._memo is not None:
+            self._memo[("r", ref)] = sha
         return sha
 
     def branches(self) -> list[tuple[str, str]]:
@@ -157,10 +164,14 @@ class GitRepo:
         """True when ``ancestor`` is contained in ``descendant``'s history (read-only ``merge-base --is-ancestor``:
         exit 0 = yes, 1 = no, anything else is an error)."""
         a, b = self.resolve(ancestor), self.resolve(descendant)
+        if self._memo is not None and ("a", a, b) in self._memo:       # commit ids never change, so this answer is permanent
+            return self._memo[("a", a, b)]
         proc = self._exec("merge-base", "--is-ancestor", a, b)
         if proc.returncode not in (0, 1):
             raise GitPolicyError(f"git merge-base failed: {proc.stderr.decode('utf-8', 'replace').strip()[:300]}")
         self._note("check_ancestry", f"{ancestor}<={descendant}", None, a)
+        if self._memo is not None:
+            self._memo[("a", a, b)] = proc.returncode == 0
         return proc.returncode == 0
 
     def changed_files(self, old: str, new: str) -> list[tuple[str, str]]:

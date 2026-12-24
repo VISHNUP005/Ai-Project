@@ -248,13 +248,45 @@ Requirement-worded queries (set A): any recall 0.74 -> **0.92** with the graph. 
 **Changed in Phase 5 code:** `Embedder.embed_query` adds the Qwen3 query instruction; `search_raw` and `chunk_texts` return unwrapped text for the engine.
 
 ---
-## Phases 8-10 (planned)
+## Phase 8: Hook and 8-tool MCP server (2026-12-24) - built, not yet connected
+**Purpose.** Two ways for Claude Code to use the platform: the **hook** pushes a context pack automatically when a developer types a feature requirement; the **MCP tools** let Claude pull specific facts on demand. Both are thin layers over the engine from Phases 4-7; no new analysis logic.
+
+| Piece | File | What it does |
+|---|---|---|
+| Registry | `engine/registry.py`, `config/repos.json` (git-ignored) | The list of repositories the hook and tools may read, with default branch, token budget and the folders where Claude runs. Anything not listed is refused, so a tool call cannot be pointed at an arbitrary folder. |
+| Hook logic | `engine/hook.py`, entry `hooks/user_prompt_submit.py` | Reads Claude Code's JSON from stdin, runs the Phase 7 pack, prints `hookSpecificOutput.additionalContext`. |
+| 8 tools | `engine/tools.py` | Plain functions returning dicts; used by the MCP server and by tests. |
+| MCP server | `engine/mcp_server.py`, entry `mcp_server/server.py` | Stdio JSON-RPC 2.0 (`initialize`, `ping`, `tools/list`, `tools/call`), written without the MCP SDK so no dependency was added. |
+| Examples | `config/claude-settings.example.json`, `config/mcp.example.json`, `config/repos.example.json` | What would be written to `.claude/settings.json`, `.mcp.json` and the registry. Nothing is active yet. |
+
+**Hook rules.** Fails open: any error, missing service or timeout means "inject nothing", exit 0, the prompt is never blocked. A watchdog thread exits at 1.8 s even if the main thread is stuck in a blocking call; the settings timeout (3 s) is only a backstop. Off switch: `CTX_HOOK=off` or `uv run python -m engine.hook off` (a file `config/hook.off`). Skipped without touching any service: empty prompts, slash commands, other events, folders outside a registered repo. Non-feature prompts stop at the Phase 7 intent gate. Only the first 2,000 characters of a long prompt are used. The output cap in Claude Code is 10,000 characters: if the pack is longer, it is **rebuilt with a smaller budget, never truncated** (a cut pack would lose its closing untrusted-envelope tag); if it still does not fit nothing is injected. The log `logs/hook.log` holds outcome, reason, timing, token count and a hash of the prompt, never the prompt. Audit actor is `claude-hook`; no audit database means no repo access, which fails open.
+
+**The 8 tools** (all read-only; each result carries `repo`, `ref`, `commit` and `stale`, and says so when the index is behind the branch):
+| Tool | Returns | Facts vs candidates |
+|---|---|---|
+| `analyze_requirement` | rule IDs, routes, identifiers, keywords from a prompt, and **whether each exists** in the code; top semantic candidates | existence checks are facts; semantic hits are labelled "candidates only" |
+| `find_relevant_schema` | tables, models, request/response schemas, enums matching a description, definitions verbatim with file:line and confidence, and why each matched | definitions are facts; matching is by name and meaning, stated per result |
+| `find_relevant_apis` | endpoints by route or description: auth, parameters, body, response, plus status on every branch | contract and status are facts |
+| `get_dependency_map` | route or function: what it reaches, who reaches it, tables, rule IDs, every link with file:line and confidence | graph facts from static analysis; unprovable dynamic calls are not listed |
+| `get_optimized_context` | the Phase 7 pack within a budget (500-12,000 tokens), no intent gate because the call is explicit | as in Phase 7 |
+| `check_context_freshness` | graph commit, vector commit, branch head, every indexed ref, verdict and the exact fix command | facts |
+| `get_business_rules` | rules verbatim by ID, by words in the rule text, or on a route's chain, with annotations, validations and tests | text verbatim; annotations are author claims, validations are guards found in code |
+| `get_branch_status` | per branch: contract found / backend found (stub or implemented) / committed / merged / verified / unknown with reasons | facts with basis |
+
+**Safety in the MCP layer.** Unknown tools and arguments are refused; refs are validated; every call is audited (`tool:<name>`, hash of the query, commit); a failed audit stops the call; all output sits inside one untrusted envelope with the preamble (an embedded closing tag cannot escape it); internal errors return a short message, never a stack trace; output is capped at 60,000 characters.
+
+**Speed.** Profiling showed 0.85 s of a 1.2 s pack went to 37 identical `git` calls (each route re-resolved every branch). `GitRepo(memo=True)` now shares those answers inside one pack (commit ids never change, and the memo lives only for that call so long-running servers never see stale heads). Feature prompt through the real hook script on HRMS: 1.4 s -> **0.78 s**, output byte-identical; non-feature prompt 0.17 s; outside a registered repo 0.03 s. This is higher than the 0.3-0.5 s target in the design notes; most of it is Postgres round trips and git, not the model.
+
+**Verification.** 33 tests (`tests/test_phase8.py`): registry matching (a sibling folder with a shared name prefix does not match), the documented hook JSON shape, every skip reason, switch file and environment switch, the output cap, long prompts, garbage stdin, a hung engine (hook exits in time with no output), log privacy on the real decision path, audit outage; the 8 tools against a throw-away repo (verbatim definitions and rule text, evidence on every link, stub vs implemented, stale detection after a new commit, unregistered repo, unindexed ref, bad refs and arguments, audit rows without query text); MCP handshake and listing, error handling, envelope escape attempt, and a real stdio subprocess. Full suite 259 passed. Mutations: 12 of 12 meaningful ones caught (a first "log the prompt" mutation survived only because it logged the wrong thing; it exposed that the privacy test replaced the code under test, so a test on the real decision path was added). Real run: all 8 tools called over stdio against HRMS with live Postgres, Qdrant and Ollama.
+**Not done / limits.** Not connected to Claude Code yet (needs approval to write `.claude/settings.json` and `.mcp.json`), so the hook has not run inside a live Claude Code session and the hook `timeout` unit is unconfirmed live; no overlay for uncommitted edits; one repo per prompt (the registered repo for the folder); the hook uses the registered branch, not the branch currently checked out; Dart not covered.
+
+---
+## Phases 9-10 (planned)
 | Phase | Plan |
 |---|---|
-| 8 | `UserPromptSubmit` hook (2 s timeout, fails open, intent gate, on/off switch) and one MCP server with 8 tools: `analyze_requirement`, `find_relevant_schema`, `find_relevant_apis`, `get_dependency_map`, `get_optimized_context`, `check_context_freshness`, `get_business_rules`, `get_branch_status`. Shows the settings diff and asks before writing any config. |
 | 9 | Flutter HRMS client, Dart analyzer, screen -> BLoC -> repository -> endpoint mapping. |
 | 10 | One-command start, runbook, read-only Azure DevOps PR/merge status with a read-only token. |
-Open decision: measure a baseline of Claude Code *without* the platform on 5 real PatientApp feature requests (tokens, tool calls) before Phase 7.
+Open decision: measure a baseline of Claude Code *without* the platform on 5 real PatientApp feature requests (tokens, tool calls); it was postponed past Phase 7 and is still needed before claiming any token savings.
 
 ---
 ## Appendix A: where everything is stored
@@ -278,7 +310,10 @@ uv run python -m engine.index ../hrms --ref main --search "reject leave over the
 uv run python scripts/benchmark.py ../hrms --ref main                 # retrieval benchmark
 uv run python -m engine.retrieve ../hrms --ref main "Change LEAVE-04 so casual leave may be 4 days"   # the context pack
 uv run python scripts/eval_retrieval.py ../hrms --ref main            # pack quality and token cost
-uv run pytest -q                                                      # 227 tests
+uv run python -m engine.hook register ../hrms --ref main             # allow the hook/tools to read a repo
+uv run python -m engine.hook test "Add a half-day option to leave" --cwd ../hrms   # what the hook would inject
+uv run python -m engine.hook off | on | status                        # hook switch
+uv run pytest -q                                                      # 259 tests
 ```
 
 ## Appendix C: tests and verification habits

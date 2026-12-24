@@ -46,9 +46,9 @@ def _stub_markers(store, conn, sid: int, functions: list[tuple[str, int]]) -> li
     return [{"function": f, "depth": depth[f], "file": fl, "line": ln, "exception": ex, "status": st, "code": cd} for f, fl, ln, ex, st, cd in rows]
 
 
-def route_status(store: GraphStore, repo_path: str, route: str, default_branch: str = "main") -> dict:
+def route_status(store: GraphStore, repo_path: str, route: str, default_branch: str = "main", git: GitRepo | None = None) -> dict:
     rid = _route_id(route)
-    git = GitRepo(repo_path)
+    git = git or GitRepo(repo_path)
     try:
         default_tip = git.resolve(default_branch)
     except GitPolicyError:

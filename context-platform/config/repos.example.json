@@ -1,0 +1,10 @@
+{
+  "repos": [
+    {
+      "path": "/absolute/path/to/your/repo",
+      "ref": "main",
+      "budget": 2500,
+      "cwds": ["/absolute/path/where/you/start/claude"]
+    }
+  ]
+}

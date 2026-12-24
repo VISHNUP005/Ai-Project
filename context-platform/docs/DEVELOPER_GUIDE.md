@@ -63,10 +63,17 @@ uv run python -m engine.retrieve ../hrms --ref main "Change LEAVE-04 so casual l
 ```
 Prints the context pack: matched requirements, API contracts, business rules (verbatim), tables and schemas, dependency chain, candidate code, and a `MISSING / UNVERIFIED` list. Prompts that are not feature requests, or match nothing, print `NOTHING INJECTED`. The branch must have been synced first (step 2 above).
 
+## 6b. The automatic hook and the MCP tools (Phase 8)
+Only repositories you register can be read: `uv run python -m engine.hook register ../hrms --ref main`.
+`uv run python -m engine.hook test "Add a half-day option to leave" --cwd ../hrms` shows exactly what the hook would add to a prompt (and how long it took).
+Turn the automatic hook off or on: `uv run python -m engine.hook off` / `on` (or `CTX_HOOK=off` in the environment). `status` shows the state and registered repos. The hook never blocks a prompt: if anything fails it adds nothing. Its log (`logs/hook.log`) has timings and a hash of the prompt, never the prompt.
+Connecting it to Claude Code is a separate, approved step: see `config/claude-settings.example.json` and `config/mcp.example.json`.
+
 ## 7. If something goes wrong
 | Message | Fix |
 |---|---|
 | `not running: qdrant` / `postgres` | `docker compose up -d` |
+| Hook adds nothing / is slow | `uv run python -m engine.hook test "<prompt>" --cwd <repo>` prints the reason; check `logs/hook.log`; is the repo registered and synced? |
 | `not running: ollama` | `open -a Ollama`, wait a few seconds |
 | Files `blocked` or `redacted` in step 1 | Working as intended (a secret or personal data was found). Remove it from the repo; do not work around it. |
 | `not indexed` when querying | Run the sync for that branch first |
