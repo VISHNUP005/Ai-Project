@@ -1,0 +1,263 @@
+[
+ {
+  "id": "login lockout",
+  "query": "stop someone from logging in after too many wrong passwords",
+  "relevant": [
+   "fn:app.auth.service._fail_login",
+   "fn:app.auth.service.login"
+  ]
+ },
+ {
+  "id": "change own password",
+  "query": "let a user replace their own password",
+  "relevant": [
+   "fn:app.auth.service.change_password",
+   "fn:app.auth.router.change_password"
+  ]
+ },
+ {
+  "id": "hash password",
+  "query": "turn a plain text password into a secure stored value",
+  "relevant": [
+   "fn:app.security.hash_password"
+  ]
+ },
+ {
+  "id": "token expiry",
+  "query": "issue an access token that stops working after a while",
+  "relevant": [
+   "fn:app.security.create_access_token"
+  ]
+ },
+ {
+  "id": "record visibility",
+  "query": "prevent staff from looking at other people's records",
+  "relevant": [
+   "fn:app.employees.service.can_view",
+   "fn:app.employees.service.get_employee"
+  ]
+ },
+ {
+  "id": "leave day count",
+  "query": "how many days of time off are counted excluding weekends and holidays",
+  "relevant": [
+   "fn:app.leave.service.count_days",
+   "fn:app.dates.working_days"
+  ]
+ },
+ {
+  "id": "monthly accrual",
+  "query": "automatically give employees extra paid days every month",
+  "relevant": [
+   "fn:app.jobs.tasks.accrue_earned_leave"
+  ]
+ },
+ {
+  "id": "yearly reset",
+  "query": "start the new year with fresh time-off balances",
+  "relevant": [
+   "fn:app.jobs.tasks.reset_yearly_balances"
+  ]
+ },
+ {
+  "id": "escalation",
+  "query": "nudge managers about requests that have been waiting too long",
+  "relevant": [
+   "fn:app.jobs.tasks.escalate_pending_leaves"
+  ]
+ },
+ {
+  "id": "auto close",
+  "query": "fix records where someone forgot to leave at the end of the day",
+  "relevant": [
+   "fn:app.jobs.tasks.close_open_attendance"
+  ]
+ },
+ {
+  "id": "late detection",
+  "query": "decide whether an employee arrived late or on time",
+  "relevant": [
+   "fn:app.attendance.service.classify"
+  ]
+ },
+ {
+  "id": "arrival",
+  "query": "an employee arrives at work and we note the time",
+  "relevant": [
+   "fn:app.attendance.service.check_in",
+   "fn:app.attendance.router.check_in"
+  ]
+ },
+ {
+  "id": "cancel approved",
+  "query": "withdraw time off that was already granted",
+  "relevant": [
+   "fn:app.leave.service.cancel",
+   "fn:app.leave.router.cancel"
+  ]
+ },
+ {
+  "id": "manager decision",
+  "query": "manager accepts or turns down a time off request",
+  "relevant": [
+   "fn:app.leave.service.decide",
+   "fn:app.leave.router.approve",
+   "fn:app.leave.router.reject"
+  ]
+ },
+ {
+  "id": "overlap",
+  "query": "do not allow two absence requests for the same dates",
+  "relevant": [
+   "fn:app.leave.repository.overlapping",
+   "fn:app.leave.service.apply"
+  ]
+ },
+ {
+  "id": "holiday calendar",
+  "query": "company calendar of non-working days for a year",
+  "relevant": [
+   "fn:app.holidays.service.list_holidays",
+   "fn:app.holidays.router.list_holidays"
+  ]
+ },
+ {
+  "id": "past holidays",
+  "query": "do not allow changes to holidays in the past",
+  "relevant": [
+   "fn:app.holidays.service._assert_editable"
+  ]
+ },
+ {
+  "id": "terminate",
+  "query": "remove a person from the company but keep their history",
+  "relevant": [
+   "fn:app.employees.service.terminate_employee"
+  ]
+ },
+ {
+  "id": "promote",
+  "query": "give someone the manager role",
+  "relevant": [
+   "fn:app.employees.service.change_role",
+   "fn:app.employees.router.change_role"
+  ]
+ },
+ {
+  "id": "dept delete",
+  "query": "cannot delete a department while people still belong to it",
+  "relevant": [
+   "fn:app.employees.service.delete_department"
+  ]
+ },
+ {
+  "id": "staff id",
+  "query": "generate the next sequential staff identifier",
+  "relevant": [
+   "fn:app.employees.repository.next_employee_code"
+  ]
+ },
+ {
+  "id": "reports to",
+  "query": "who works under a given manager",
+  "relevant": [
+   "fn:app.employees.service.direct_reports",
+   "fn:app.employees.router.direct_reports",
+   "fn:app.employees.repository.direct_reports"
+  ]
+ },
+ {
+  "id": "monthly attendance report",
+  "query": "summary of presence by month for HR",
+  "relevant": [
+   "fn:app.reports.service.attendance_summary",
+   "fn:app.reports.router.attendance_summary"
+  ]
+ },
+ {
+  "id": "remaining days",
+  "query": "show how many paid days off each person has left",
+  "relevant": [
+   "fn:app.leave.service.balances_view",
+   "fn:app.leave.router.my_balances",
+   "fn:app.reports.service.leave_balances",
+   "fn:app.reports.router.leave_balances"
+  ]
+ },
+ {
+  "id": "audit write",
+  "query": "keep a record of who changed what for compliance",
+  "relevant": [
+   "fn:app.audit.service.log"
+  ]
+ },
+ {
+  "id": "audit immutable",
+  "query": "nobody may edit or delete the change history entries",
+  "relevant": [
+   "fn:app.audit.models._immutable"
+  ]
+ },
+ {
+  "id": "payslip",
+  "query": "monthly salary slip for an employee",
+  "relevant": [
+   "fn:app.payroll.router.get_payslip"
+  ]
+ },
+ {
+  "id": "role gate",
+  "query": "only HR staff and administrators may call this endpoint",
+  "relevant": [
+   "fn:app.deps.require_role",
+   "fn:app.roles.at_least"
+  ]
+ },
+ {
+  "id": "timezone",
+  "query": "show stored UTC times in the office's local time zone",
+  "relevant": [
+   "fn:app.clock.to_local",
+   "fn:app.config.Settings.tz"
+  ]
+ },
+ {
+  "id": "error shape",
+  "query": "every error response has the same JSON structure",
+  "relevant": [
+   "fn:app.errors._body",
+   "fn:app.errors.install_handlers"
+  ]
+ },
+ {
+  "id": "paging",
+  "query": "split long lists into pages",
+  "relevant": [
+   "fn:app.pagination.paginate",
+   "fn:app.pagination.page_params"
+  ]
+ },
+ {
+  "id": "who is in today",
+  "query": "which employees are present in the office today",
+  "relevant": [
+   "fn:app.attendance.service.today",
+   "fn:app.attendance.router.today"
+  ]
+ },
+ {
+  "id": "month arithmetic",
+  "query": "move a date forward by some months without overflowing short months",
+  "relevant": [
+   "fn:app.dates.add_months"
+  ]
+ },
+ {
+  "id": "team requests",
+  "query": "a manager sees the time-off requests of their team",
+  "relevant": [
+   "fn:app.leave.service.team_requests",
+   "fn:app.leave.router.team_requests"
+  ]
+ }
+]

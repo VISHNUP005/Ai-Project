@@ -136,3 +136,7 @@ Next: Phase 5 (incremental indexing + code embeddings) - waiting for approval.
 Not built: local overlay for uncommitted edits (only committed code is indexed); Python only (Dart in Phase 9). Collections `hrms_code` (half-day branch) exist from testing.
 Incident: Docker Desktop stopped mid-session; restart it and Ollama after a reboot.
 Next: Phase 6 (embedding benchmark; Jina v2 code may need PyTorch ~2 GB: will ask first) - waiting for approval.
+
+
+## 2026-12-24 Phase 6: embedding benchmark - IN PROGRESS
+Built `scripts/benchmark.py`, `bench/hrms_queries.json` (34 paraphrase queries), results in `docs/benchmarks/`. Qwen3 baseline done: on paraphrased queries Qwen3 + instruction MRR 0.79 vs BM25 0.33; on requirement-worded queries BM25 equals Qwen3 (MRR ~0.68); naive BM25+vector fusion is worse than vectors alone on paraphrases. Challenger models (nomic-embed-text, mxbai-embed-large, Jina v2 code via Ollama) NOT downloaded: waiting for approval. Full write-up of all phases: `PHASEDOCUMENTATION.md`.
