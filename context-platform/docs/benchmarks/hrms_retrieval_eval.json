@@ -1,0 +1,120 @@
+{
+ "repo": "../hrms",
+ "ref": "main",
+ "app_source_tokens": 34921,
+ "results": {
+  "B paraphrased": {
+   "vector snippets only": {
+    "1500": {
+     "injected": 1.0,
+     "code_recall": 0.76,
+     "any_recall": 0.784,
+     "all_found": 0.706,
+     "avg_tokens": 839,
+     "tokens_vs_reading_files": 0.44
+    },
+    "3000": {
+     "injected": 1.0,
+     "code_recall": 0.784,
+     "any_recall": 0.784,
+     "all_found": 0.706,
+     "avg_tokens": 925,
+     "tokens_vs_reading_files": 0.49
+    },
+    "6000": {
+     "injected": 1.0,
+     "code_recall": 0.784,
+     "any_recall": 0.784,
+     "all_found": 0.706,
+     "avg_tokens": 945,
+     "tokens_vs_reading_files": 0.5
+    }
+   },
+   "full (exact + vector + graph)": {
+    "1500": {
+     "injected": 1.0,
+     "code_recall": 0.618,
+     "any_recall": 0.868,
+     "all_found": 0.853,
+     "avg_tokens": 1278,
+     "tokens_vs_reading_files": 0.68
+    },
+    "3000": {
+     "injected": 1.0,
+     "code_recall": 0.76,
+     "any_recall": 0.868,
+     "all_found": 0.853,
+     "avg_tokens": 2480,
+     "tokens_vs_reading_files": 1.31
+    },
+    "6000": {
+     "injected": 1.0,
+     "code_recall": 0.784,
+     "any_recall": 0.868,
+     "all_found": 0.853,
+     "avg_tokens": 3903,
+     "tokens_vs_reading_files": 2.07
+    }
+   }
+  },
+  "A from-requirements": {
+   "vector snippets only": {
+    "1500": {
+     "injected": 0.9705882352941176,
+     "code_recall": 0.667,
+     "any_recall": 0.74,
+     "all_found": 0.706,
+     "avg_tokens": 956,
+     "tokens_vs_reading_files": 0.42
+    },
+    "3000": {
+     "injected": 0.9705882352941176,
+     "code_recall": 0.74,
+     "any_recall": 0.74,
+     "all_found": 0.706,
+     "avg_tokens": 1194,
+     "tokens_vs_reading_files": 0.53
+    },
+    "6000": {
+     "injected": 0.9705882352941176,
+     "code_recall": 0.74,
+     "any_recall": 0.74,
+     "all_found": 0.706,
+     "avg_tokens": 1194,
+     "tokens_vs_reading_files": 0.53
+    }
+   },
+   "full (exact + vector + graph)": {
+    "1500": {
+     "injected": 0.9705882352941176,
+     "code_recall": 0.451,
+     "any_recall": 0.917,
+     "all_found": 0.882,
+     "avg_tokens": 1318,
+     "tokens_vs_reading_files": 0.59
+    },
+    "3000": {
+     "injected": 0.9705882352941176,
+     "code_recall": 0.696,
+     "any_recall": 0.917,
+     "all_found": 0.882,
+     "avg_tokens": 2702,
+     "tokens_vs_reading_files": 1.2
+    },
+    "6000": {
+     "injected": 0.9705882352941176,
+     "code_recall": 0.725,
+     "any_recall": 0.917,
+     "all_found": 0.882,
+     "avg_tokens": 4690,
+     "tokens_vs_reading_files": 2.08
+    }
+   }
+  }
+ },
+ "negative": {
+  "total": 12,
+  "silent": 12,
+  "leaks": []
+ }
+}

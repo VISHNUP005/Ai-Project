@@ -57,7 +57,13 @@ uv run python -m engine.graph diff   ../hrms main feature/geofence              
 uv run python -m engine.index ../hrms --ref main --search "reject leave over the limit"   # find code by meaning (candidates, not proof)
 ```
 
-## 6. If something goes wrong
+## 6. See what Claude would be given for a requirement
+```bash
+uv run python -m engine.retrieve ../hrms --ref main "Change LEAVE-04 so casual leave may be 4 days" --budget 4000
+```
+Prints the context pack: matched requirements, API contracts, business rules (verbatim), tables and schemas, dependency chain, candidate code, and a `MISSING / UNVERIFIED` list. Prompts that are not feature requests, or match nothing, print `NOTHING INJECTED`. The branch must have been synced first (step 2 above).
+
+## 7. If something goes wrong
 | Message | Fix |
 |---|---|
 | `not running: qdrant` / `postgres` | `docker compose up -d` |

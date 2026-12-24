@@ -33,7 +33,7 @@ from engine.index.vec import _http               # noqa: E402
 from engine.config import load_env               # noqa: E402
 
 CACHE = ROOT / "data" / "bench_cache"
-INSTRUCT = "Instruct: Given a software feature requirement, retrieve the code that implements it\nQuery: "
+from engine.index.vec import QUERY_INSTRUCTION as INSTRUCT   # noqa: E402
 # per-model prompt conventions (query prefix, document prefix); unknown models get none
 PREFIXES = {"nomic-embed-text": ("search_query: ", "search_document: "), "mxbai-embed-large": ("Represent this sentence for searching relevant passages: ", "")}
 

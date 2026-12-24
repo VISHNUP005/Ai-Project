@@ -3,7 +3,7 @@
 What was built in each phase, how it works, how to run it, how it was verified, and what it cannot do yet.
 Companion files: `STATUS.md` (tracker), `.claude/context.md` (design and decisions), `.claude/sync-instructions.md` (what Claude Code does when
 a BRD or code changes), `context-platform/docs/DEVELOPER_GUIDE.md` (plain steps for developers), `context-platform/docs/FACTS.md` (analyzer fact format).
-Last updated: 2026-12-24. GitHub: https://github.com/VISHNUP005/Ai-Project (branch `main`).
+Last updated: 2026-12-24 (Phase 7 added). GitHub: https://github.com/VISHNUP005/Ai-Project (branch `main`).
 
 ## 0. The idea in one page
 **Goal.** When a developer types a feature requirement, Claude Code should automatically receive the *relevant, verified* context about the codebase
@@ -38,7 +38,7 @@ Last updated: 2026-12-24. GitHub: https://github.com/VISHNUP005/Ai-Project (bran
 | 4 | Graph and API mapping (backend side) | done |
 | 5 | Incremental code indexing and embeddings | done |
 | 6 | Embedding model benchmark | done (decision: keep Qwen3-Embedding-0.6B with the query instruction; real-repo confirmation still pending) |
-| 7 | Retrieval and token optimiser | not started |
+| 7 | Retrieval and token optimiser (context pack) | done on HRMS (savings vs. a real repo not yet measurable) |
 | 8 | Claude Code hook and the 8-tool MCP server | not started |
 | 9 | Flutter HRMS client, Dart analyzer, cross-platform mapping | later |
 | 10 | Hardening and runbook | not started |
@@ -215,10 +215,42 @@ The three challenger models can be deleted to free 1.2 GB (`ollama rm <name>`); 
 **Switching models** only means re-indexing into a new collection (vectors from different models are not comparable; the indexer refuses to mix them).
 
 ---
-## Phases 7-10 (planned)
+## Phase 7: Retrieval and token optimiser (2026-12-24)
+**Purpose.** Given a requirement, build the *context pack* Claude Code would receive: verified facts first, candidate code second, an explicit list of what is missing or unverified last, all inside a token budget.
+
+| Module (`engine/retrieve/`) | What it does |
+|---|---|
+| `analyze.py` (tool 1 logic) | No model. Extracts rule IDs (`LEAVE-04`), routes (`POST /x`), identifiers (`snake_case`, `CamelCase`, backticks), keywords; an **intent gate** (feature request or not: needs 4+ words with an action word, a rule ID, a route or a known code name). |
+| `tokens.py` | Local token estimate (3.2 characters per token, deliberately over-counting so a budget is not exceeded). Nothing leaves the machine. |
+| `pack.py` | The retrieval pipeline below. |
+| `__main__.py` | `uv run python -m engine.retrieve <repo> --ref main "requirement text" --budget 4000` |
+
+**Pipeline**
+1. **Snapshot and freshness.** Uses the graph snapshot of the branch; if the branch has moved, the pack says STALE. A branch that was never indexed gets nothing.
+2. **Candidates.** *Exact:* rule IDs (to the functions the graph proves implement them), routes, identifiers. *Semantic:* Qwen3 with the query instruction (Phase 6 decision), only if the vector index is at the **same commit** as the graph (otherwise skipped and reported, never mixed). Keyword (BM25) is deliberately not used as a general channel: Phase 6 showed it hurts. A semantic seed must score at least 0.5 (calibrated: unrelated prompts scored 0.41 or less, relevant ones 0.54 or more on HRMS) and 85% of the best hit; at most 3 semantic seeds are added when exact hits exist.
+3. **Graph expansion (the facts).** From the seeds: routes (scored by seed score divided by distance, summed), request/response schemas, tables with columns, validations, constants, rule requirements, and the dependency chain with file:line and confidence on every link, plus the branch status labels from Phase 4 for each route (stub, not merged, unknown...).
+4. **Packing by priority.** Requirement matches > route contracts > code of the best seed > rules (raise statements with status, code, message verbatim) > schemas and tables > dependency chain > other code. Facts are rendered from stored values and **never shortened**: an item that does not fit is left out whole and named under "omitted for budget"; only code snippets may be cut (with a marker). A function's raise statements are not repeated when its code is already included.
+5. **Always-present `MISSING / UNVERIFIED` section:** stale index, uncommitted edits not included, unknown rule IDs/routes/identifiers in the prompt, stubs, routes not merged, requirements with only a stub/declaration/docstring, vector search skipped or unavailable, omitted items.
+6. **Safety.** The whole body is one `<repo_content untrusted="true">` envelope (closing-tag tricks neutralised) with a warning attribute if instruction-like text is present; the pack carries the untrusted-data preamble. Retrieval is audited (`context_retrieval`) with a hash of the prompt, never the prompt text.
+7. **Nothing relevant means nothing injected.** Exception: if the prompt names a rule ID, route or identifier that does not exist, a pack containing only the MISSING section is returned, so Claude does not assume it exists.
+8. **Cache** in process, keyed on branch head, prompt hash, budget and options: a new commit never serves an old pack.
+
+**Measured on HRMS** (`scripts/eval_retrieval.py`, `docs/benchmarks/hrms_retrieval_eval.json`; 34 paraphrased queries; "code recall" = the right function's code is in the pack; "any recall" = it is at least named in the pack):
+| Config (budget 3000) | Code recall | Any recall | Avg tokens |
+|---|---|---|---|
+| Vector snippets only (no graph) | 0.78 | 0.78 | 925 |
+| Full pack: exact + vector + graph | 0.76 | **0.87** | 2,480 |
+Requirement-worded queries (set A): any recall 0.74 -> **0.92** with the graph. Budget 1500 keeps 0.87 / 0.92 any-recall at about 1,300 tokens but code recall drops to 0.62 / 0.45 (facts take space first). Negative prompts: 12 of 12 unrelated or non-feature prompts injected nothing.
+**What it means.** The graph step finds the right function in the dependency chain far more often than search alone, and each fact carries evidence. **It does not show token savings on HRMS:** the whole app is only about 35,000 tokens and reading just the right files costs about 1,900-2,300 tokens, about the same as the pack. Savings, if any, can only be measured on a large real repository (the PatientApp baseline).
+
+**Verification.** 17 new tests (227 in total, about 2.5 minutes): facts in the pack equal the analyzer's values; budgets 500-6000 are never exceeded and mandatory sections survive; rule-ID, route and identifier hits work with vectors off; unknown references are reported, not invented; stubs flagged; stale flagged; vectors from another commit refused; Ollama down degrades to exact + graph; one untrusted envelope with embedded `</repo_content>` neutralised; the audit row holds no prompt text; cache never crosses a commit; deterministic output; and a real-HRMS check for `LEAVE-04`. Mutations: 8 of 9 caught (budget loop disabled is covered by a second guard that trims the pack, so the result still fits).
+**Limits.** The vector threshold is calibrated on one model and one app; the first route in a pack can be wrong when the semantic ranking is weak (e.g. "half-day option" ranked an unrelated attendance function above `apply`, though the graph still surfaced the right route and schema); token counts are estimates; Dart/Flutter not covered; no local overlay for uncommitted edits.
+**Changed in Phase 5 code:** `Embedder.embed_query` adds the Qwen3 query instruction; `search_raw` and `chunk_texts` return unwrapped text for the engine.
+
+---
+## Phases 8-10 (planned)
 | Phase | Plan |
 |---|---|
-| 7 | Retrieval and token optimiser: hybrid retrieval (exact identifiers and rule IDs + vectors, weighted), graph expansion, ranking, deduplication, token budgets, an explicit "missing/unverified" section, caching, baseline comparison. |
 | 8 | `UserPromptSubmit` hook (2 s timeout, fails open, intent gate, on/off switch) and one MCP server with 8 tools: `analyze_requirement`, `find_relevant_schema`, `find_relevant_apis`, `get_dependency_map`, `get_optimized_context`, `check_context_freshness`, `get_business_rules`, `get_branch_status`. Shows the settings diff and asks before writing any config. |
 | 9 | Flutter HRMS client, Dart analyzer, screen -> BLoC -> repository -> endpoint mapping. |
 | 10 | One-command start, runbook, read-only Azure DevOps PR/merge status with a read-only token. |
@@ -244,8 +276,10 @@ uv run python scripts/sync.py ../hrms/REQUIREMENTS.md --collection hrms_requirem
 uv run python -m engine.graph status ../hrms --route "POST /api/v1/leave/requests"
 uv run python -m engine.index ../hrms --ref main --search "reject leave over the limit"
 uv run python scripts/benchmark.py ../hrms --ref main                 # retrieval benchmark
-uv run pytest -q                                                      # 210 tests
+uv run python -m engine.retrieve ../hrms --ref main "Change LEAVE-04 so casual leave may be 4 days"   # the context pack
+uv run python scripts/eval_retrieval.py ../hrms --ref main            # pack quality and token cost
+uv run pytest -q                                                      # 227 tests
 ```
 
 ## Appendix C: tests and verification habits
-210 tests pass (about 105 s). Beyond ordinary tests, each phase used **mutation checks** (break the code on purpose, confirm a test fails) and **independent oracles** (FastAPI's own OpenAPI, SQLAlchemy metadata, an independent regex scan, `git grep`) so tests cannot simply agree with the code under test. Test fixtures use throwaway database schemas and collections, never the real audit tables.
+227 tests pass (about 2.5 minutes). Beyond ordinary tests, each phase used **mutation checks** (break the code on purpose, confirm a test fails) and **independent oracles** (FastAPI's own OpenAPI, SQLAlchemy metadata, an independent regex scan, `git grep`) so tests cannot simply agree with the code under test. Test fixtures use throwaway database schemas and collections, never the real audit tables.

@@ -90,10 +90,9 @@ def index_ref(repo_path: str, ref: str, collection: str | None = None, audit: Au
             "points_deleted": removed, "points_total": qd.count() if qd.exists() else 0, **cstats}
 
 
-def search(repo_path: str, ref: str, query: str, collection: str | None = None, k: int = 5,
-           state: IndexState | None = None, embedder: Embedder | None = None) -> dict:
-    """Semantic search restricted to the commit ``ref`` was indexed at. Hits are *candidates*, never proof."""
-    from ..untrusted import wrap
+def search_raw(repo_path: str, ref: str, query: str, collection: str | None = None, k: int = 5,
+               state: IndexState | None = None, embedder: Embedder | None = None) -> dict:
+    """Semantic search restricted to the commit ``ref`` was indexed at. Hits are *candidates*, never proof. Text is NOT wrapped."""
     repo = os.path.abspath(repo_path)
     collection = collection or default_collection(repo)
     state, emb, qd = state or IndexState(), embedder or Embedder(), Qdrant(collection)
@@ -102,9 +101,34 @@ def search(repo_path: str, ref: str, query: str, collection: str | None = None, 
         raise LookupError(f"{ref} is not indexed in {collection}; run: python -m engine.index {repo_path} --ref {ref}")
     head = GitRepo(repo).resolve(ref)
     commit = row[0]
-    hits = qd.search(emb.embed([query])[0], {"must": [{"key": "commits", "match": {"value": commit}}]}, k)
-    return {"ref": ref, "commit": commit, "stale": head != commit, "model": emb.model, "hits": [
-        {"score": round(h["score"], 4), "symbol": h["payload"]["symbol_id"], "kind": h["payload"]["kind"], "serves": h["payload"]["serves"],
-         "location": h["payload"]["locations"][commit], "suspicious": h["payload"]["suspicious"],
-         "text": wrap(h["payload"]["text"], source=h["payload"]["locations"][commit]["file"], ref=ref, commit=commit,
-                      suspicious=h["payload"]["suspicious"])} for h in hits]}
+    qv = emb.embed_query(query) if hasattr(emb, "embed_query") else emb.embed([query])[0]
+    hits = qd.search(qv, {"must": [{"key": "commits", "match": {"value": commit}}]}, k)
+    return {"ref": ref, "commit": commit, "stale": head != commit, "model": emb.model, "index_commit": commit,
+            "hits": [{"score": round(h["score"], 4), "symbol": h["payload"]["symbol_id"], "kind": h["payload"]["kind"],
+                      "serves": h["payload"]["serves"], "location": h["payload"]["locations"][commit],
+                      "suspicious": h["payload"]["suspicious"], "text": h["payload"]["text"]} for h in hits]}
+
+
+def chunk_texts(repo_path: str, ref: str, symbol_ids: list[str], collection: str | None = None, state: IndexState | None = None) -> dict[str, dict]:
+    """Stored (redacted) source of specific symbols at the commit ``ref`` was indexed at: {symbol_id: {text, location, suspicious}}."""
+    repo = os.path.abspath(repo_path)
+    collection = collection or default_collection(repo)
+    state, qd = state or IndexState(), Qdrant(collection)
+    row = state.get(collection, repo, ref)
+    if row is None or not symbol_ids:
+        return {}
+    commit, out = row[0], {}
+    for p in qd.scroll({"must": [{"key": "commits", "match": {"value": commit}}, {"key": "symbol_id", "match": {"any": symbol_ids}}]}):
+        pl = p["payload"]
+        out[pl["symbol_id"]] = {"text": pl["text"], "location": pl["locations"][commit], "suspicious": pl["suspicious"]}
+    return out
+
+
+def search(repo_path: str, ref: str, query: str, collection: str | None = None, k: int = 5,
+           state: IndexState | None = None, embedder: Embedder | None = None) -> dict:
+    """Like ``search_raw`` but every hit's text is wrapped as untrusted repository content."""
+    from ..untrusted import wrap
+    r = search_raw(repo_path, ref, query, collection, k, state, embedder)
+    for h in r["hits"]:
+        h["text"] = wrap(h["text"], source=h["location"]["file"], ref=ref, commit=r["commit"], suspicious=h["suspicious"])
+    return r
