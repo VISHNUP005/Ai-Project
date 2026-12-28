@@ -9,7 +9,7 @@ Last updated: 2026-12-16. Full design and decisions: `.claude/context.md` (impor
 - `CLAUDE.md` + `.claude/context.md` — session context. `STATUS.md` — this file.
 
 ## Current phase
-Phase 8 (hook + 8-tool MCP server): BUILT and tested in isolation (259+ tests pass), NOT YET CONNECTED to Claude Code: connecting writes `.claude/settings.json` and `.mcp.json`, which needs the user's approval of the diff. Phases 0-7 complete (see the dated sections below).
+Phase 8 (hook + 8-tool MCP server): DONE for the hook, confirmed live in a Claude Code session on 2026-12-28 (injected 2,320 tokens in 787 ms on a half-day-leave prompt). The MCP server is registered in `.mcp.json` but still needs the user to approve it in an interactive `claude` session (`/mcp`); its 8 tools are verified over stdio only. Next phase waits for the user. Phases 0-7 complete (see the dated sections below).
 
 ## Completed phases
 - Phase 0 — Setup and verification (2026-12-16)
@@ -156,3 +156,6 @@ New: `engine/registry.py` (only repos in `config/repos.json` can be read), `engi
 
 ## 2026-12-28 Phase 8 connected (approved by user: "start")
 Wrote `.claude/settings.json` (UserPromptSubmit hook, timeout 3) and `.mcp.json` (context-platform stdio server) from `config/*.example.json`; registered `hrms` (main) with cwds `hrms/` and the project root. Cold first prompt after starting Docker/Ollama took 3.5 s (the hook's 1.8 s watchdog would skip it: fails open); warm it is about 0.8 s. MCP server shows "Pending approval": the user must run `claude` in the project and approve it. Live test inside a Claude Code session still to do.
+
+## 2026-12-28 Phase 8 confirmed by user
+Live hook check passed: non-feature prompt skipped (352 ms), feature prompt injected (787 ms, log has hash only). Pack quality note: right route/schema/code surfaced, one irrelevant route (GET /api/v1/attendance/me) and ~40 items omitted for budget (listed by name). Half-day branch `feature/half-day-leave` has schema/enum/migration but no change to `leave/service.py`. Open: MCP approval, PatientApp baseline, Phase 9 (Dart), Phase 10.
