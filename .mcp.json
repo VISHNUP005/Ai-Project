@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "context-platform": {
+      "type": "stdio",
+      "command": "context-platform/.venv/bin/python",
+      "args": ["context-platform/mcp_server/server.py"]
+    }
+  }
+}

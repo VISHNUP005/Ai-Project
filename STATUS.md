@@ -153,3 +153,6 @@ New: `engine/registry.py` (only repos in `config/repos.json` can be read), `engi
 - Speed fix: git answers are shared within one pack (`GitRepo(memo=True)`): 1.4 s -> 0.78 s with identical output.
 - NOT done: writing `.claude/settings.json` / `.mcp.json` (needs approval), a live test inside Claude Code, a local overlay for uncommitted edits, Dart.
 - Activate (after approval): `config/claude-settings.example.json` -> `.claude/settings.json`, `config/mcp.example.json` -> `.mcp.json`; register the repo: `uv run python -m engine.hook register ../hrms --ref main`.
+
+## 2026-12-28 Phase 8 connected (approved by user: "start")
+Wrote `.claude/settings.json` (UserPromptSubmit hook, timeout 3) and `.mcp.json` (context-platform stdio server) from `config/*.example.json`; registered `hrms` (main) with cwds `hrms/` and the project root. Cold first prompt after starting Docker/Ollama took 3.5 s (the hook's 1.8 s watchdog would skip it: fails open); warm it is about 0.8 s. MCP server shows "Pending approval": the user must run `claude` in the project and approve it. Live test inside a Claude Code session still to do.
