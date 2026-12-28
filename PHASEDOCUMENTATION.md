@@ -281,10 +281,40 @@ Requirement-worded queries (set A): any recall 0.74 -> **0.92** with the graph. 
 **Not done / limits.** Not connected to Claude Code yet (needs approval to write `.claude/settings.json` and `.mcp.json`), so the hook has not run inside a live Claude Code session and the hook `timeout` unit is unconfirmed live; no overlay for uncommitted edits; one repo per prompt (the registered repo for the folder); the hook uses the registered branch, not the branch currently checked out; Dart not covered.
 
 ---
-## Phases 9-10 (planned)
+## Phase 9: Flutter client, Dart analyzer and cross-platform mapping (2026-12-28) - HRMS only
+**Scope decision.** Done on the sample HRMS only. No real app repository was read, scanned or touched (the user said so explicitly).
+
+**What was built**
+| Piece | Where | Notes |
+|---|---|---|
+| Flutter client (test bed) | `hrms/mobile/` on branch **`feature/mobile-client`** (`6450213`); `hrms/main` untouched (`61513e8`) | 14 Dart files: `ApiClient`, Auth/Attendance/Leave repositories, 4 Cubits, 5 screens, 1 test file. `flutter analyze`: no errors (5 deprecation notes from this Flutter version); `flutter test`: 2 pass. Source only: platform folders (android/ios) not generated. Deliberately contains one request path built at run time and one call to an endpoint the backend does not have. |
+| Dart extractor | `engine/analyzers/dart/extract.dart` (+ `pubspec.yaml`, `pubspec.lock`) | Uses Dart's own `package:analyzer` 7.6.0 with `parseString`: syntax only, no resolution, **the analysed code is never compiled, imported or run**. Reads `{path: text}` on stdin (texts that already passed the Phase 2 safety scan) and prints syntax facts as JSON. The package was already in the local pub cache: nothing was downloaded. A compiled kernel is cached in `.build/` (30 MB, git-ignored): 0.5 s for 14 files warm (6.5 s cold). |
+| Python side | `engine/analyzers/dart/runner.py`, `mobile.py` | Runs the extractor, classifies classes, resolves links, matches HTTP calls to backend routes. |
+| Graph | `engine/graph/build.py`, `queries.py` | New node kinds `widget`, `widget_state`, `bloc`, `repository`, `api_client`, `dart_model`, `dart_enum`, `dart_class`, `dart_method`, `dart_function`; new edge kinds `widget_uses_bloc`, `provides_bloc`, `injects`, `instantiates`, `calls_method`, `calls_endpoint`, `dart_contains`. Analyzer version 0.1.0 -> 0.2.0 (new snapshots; old ones remain valid). |
+| Vectors | `engine/index/chunks.py` | Dart classes and methods are chunked and embedded like Python symbols. On the mobile branch: 87 new Dart chunks embedded, 231 Python chunks reused unchanged. |
+| Retrieval | `engine/retrieve/pack.py` | New pack section `MOBILE CLIENT CALLERS`; a semantic hit on Dart code follows its *proven* calls to backend routes. |
+| Tools / CLI | `engine/tools.py`, `python -m engine.graph mobile` | `get_dependency_map` (route: adds mobile callers; `dcls:`/`dfn:` id: follows a screen/bloc/repository down to backend routes and their handler, tables and rule IDs), `find_relevant_apis` (adds `called_by_mobile`). |
+
+**How a call is linked (every link has file:line and a confidence)**
+| Link | Rule | Confidence |
+|---|---|---|
+| role widget / bloc | the class literally extends `StatelessWidget`, `StatefulWidget`, ... / `Cubit`, `Bloc` (a `State<W>` class acts for its widget `W`) | high |
+| role repository / api_client / model | class name ends with `Repository` / defines 2+ of `get post put patch delete` / has `toJson`/`fromJson` | medium (naming/structure; the basis is stored) |
+| `widget_uses_bloc` | a type argument names the bloc: `BlocBuilder<X,_>`, `context.read<X>()`, `BlocProvider<X>` | high |
+| `injects`, `calls_method` | a field/parameter is declared with the class's type; `field.method()` or `context.read<B>().method()` or `method()` on the same class, where that method exists | high |
+| `calls_endpoint` | `client.post('/x/$id')` on a field typed as the API client, matched to **exactly one** backend route (same verb, same path shape, the base URL prefix taken from a literal in the client) | high; medium if no base URL was found |
+Matching never guesses: a client parameter never stands in for a literal route segment; a literal route (`/tickets/me`) beats a parameter route (`/tickets/{id}`); equally good candidates are reported as `ambiguous`, not chosen. **Reported, not linked:** a path that is not a string literal (`endpoint_path_not_literal`), no route with that verb and path (`endpoint_no_route`, with the verbs that do exist), several routes (`endpoint_ambiguous`), same class name in two files, unparsable files.
+**Precision labels.** Chains from a screen down to routes are marked `exact` (only proven calls) or `class-level` (the screen uses a bloc, so any method of the bloc may be called; not traced to the actual user action). The pack and tools show the label on every screen and route.
+
+**Result on the sample client** (`python -m engine.analyze ../hrms --ref feature/mobile-client`): 14 files, 23 classes (5 widgets, 4 blocs, 3 repositories), 87 symbols; 14 HTTP client calls: **12 linked** to the right backend route (verified against a hand-written truth table), **2 reported as unresolved**: `LeaveRepository.history` (run-time path) and `LeaveRepository.withdraw` (the backend has no such endpoint: a real contract gap the platform surfaced). Example pack for "Show the remaining leave balance on the apply leave screen": it names `GET /api/v1/leave/balances/me`, the repository method, its callers at each distance, and the screens with their precision; the highest-ranked route was an unrelated HR report (known weak semantic ranking, as in Phase 7).
+
+**Verification.** 18 new tests (`tests/test_dart.py`); full suite 278 passed (4.3 minutes). The HRMS-based tests read the local `hrms/` repo, whose branches (including `feature/mobile-client`) are not pushed with this repository, so they need that local repo. The tests: pure route-matching rules; the real extractor on synthetic Dart projects (roles, every link kind, State classes, same-class calls, string interpolation, run-time paths, missing routes, wrong verbs, ambiguous names, syntax errors); the real client against a hand-written expected map (set equality, every route exists in the backend analysis, evidence line contains the call); generated/test Dart files excluded; Python-only repos never start Dart; missing Dart SDK degrades with a clear report while the Python analysis is unaffected; a Dart file with a private key is withheld by the safety scan and never analysed or indexed; graph queries with exact/class-level labels and no dangling edges; idempotent reload; Dart chunks searchable; pack, MCP tools. **Mutations: 10 of 10 caught** (parameter standing for a literal, ambiguity picking one, same-class calls ignored, wrong base-URL part, widget links off, generated files analysed, class-level reported as exact for screens and for routes, mobile section dropped, wrong-verb hint). Two real defects were found and fixed by running it: calls to another method of the same class were missed (chains stopped short), and the wrong-verb hint also listed verbs that only matched by letting `me` fill an `{id}`.
+**Limits (honest).** Only the conventions above are understood: no `dio`/`package:http` direct calls, no `Retrofit`-style generated clients, no GraphQL, no routes built from several variables; a local variable holding a bloc (`final c = context.watch<X>(); c.method()`) gives the `widget_uses_bloc` link but not the method-level call; no check yet that the JSON field names the client sends equal the backend schema (the models' `toJson` keys are not compared); Dart tests and `lib`-less folders are not analysed; the layer roles for naming-based classes are only as good as the project's naming. Built and tested on one small client: real Flutter projects will leave more items under `unresolved`.
+
+---
+## Phase 10 (planned)
 | Phase | Plan |
 |---|---|
-| 9 | Flutter HRMS client, Dart analyzer, screen -> BLoC -> repository -> endpoint mapping. |
 | 10 | One-command start, runbook, read-only Azure DevOps PR/merge status with a read-only token. |
 Open decision: measure a baseline of Claude Code *without* the platform on 5 real PatientApp feature requests (tokens, tool calls); it was postponed past Phase 7 and is still needed before claiming any token savings.
 
@@ -313,7 +343,9 @@ uv run python scripts/eval_retrieval.py ../hrms --ref main            # pack qua
 uv run python -m engine.hook register ../hrms --ref main             # allow the hook/tools to read a repo
 uv run python -m engine.hook test "Add a half-day option to leave" --cwd ../hrms   # what the hook would inject
 uv run python -m engine.hook off | on | status                        # hook switch
-uv run pytest -q                                                      # 259 tests
+uv run python -m engine.graph load ../hrms --ref feature/mobile-client
+uv run python -m engine.graph mobile ../hrms --ref feature/mobile-client --route "POST /api/v1/leave/requests"   # Flutter callers of a route
+uv run pytest -q                                                      # 278 tests
 ```
 
 ## Appendix C: tests and verification habits

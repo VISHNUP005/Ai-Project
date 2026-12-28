@@ -10,6 +10,8 @@
   diff      <repo> A B                              what changed between two refs
   status    <repo> --route "POST /x" | --req ID [--default-branch main]   contract/backend/committed/merged/verified labels
   verify    <repo> --ref R --openapi file.json      cross-check the stored contract against an OpenAPI export
+  mobile    <repo> --ref R --route "POST /x"        Flutter screens/blocs/repositories that call a route
+  mobile    <repo> --ref R --fn dcls:<file>::Class  what a Dart class/method reaches, down to backend routes
 """
 from __future__ import annotations
 
@@ -53,7 +55,7 @@ def _show_status(s: dict) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="engine.graph", description="Graph store and queries (read-only toward repositories)")
-    ap.add_argument("command", choices=["load", "snapshots", "trace", "callers", "table", "req", "find", "diff", "status", "verify"])
+    ap.add_argument("command", choices=["load", "snapshots", "trace", "callers", "table", "req", "find", "diff", "status", "verify", "mobile"])
     ap.add_argument("repo")
     ap.add_argument("refs", nargs="*")
     ap.add_argument("--ref", default="HEAD")
@@ -122,6 +124,25 @@ def main(argv: list[str] | None = None) -> int:
             elif args.command == "req":
                 t = q.requirement_trace(store, c, sid, args.id)
                 print(json.dumps(t, indent=1, default=str))
+            elif args.command == "mobile":
+                if args.route:
+                    res = q.mobile_callers(store, c, sid, args.route)
+                    if args.json:
+                        print(json.dumps(res, indent=1, default=str))
+                    for e in res:
+                        print(f"  {e['http_method']} {e['path_template']} <- {e['entry_name']} ({e['file']}:{e['line']}) [{e['confidence']}]")
+                        for u in e["upstream"]:
+                            print(f"      {'  ' * (u['depth'] - 1)}<- {u['name']} ({u['file']}:{u['line']}) [{u['confidence']}]")
+                        for s_ in e["screens"]:
+                            print(f"      screen {s_['name']}: {s_['how']} [{s_['precision']}]")
+                    if not res:
+                        print("  no mobile client call to this route was found in the analysed Dart code")
+                elif args.fn:
+                    res = q.mobile_chain(store, c, sid, args.fn)
+                    print(json.dumps(res, indent=1, default=str)) if args.json else [print(f"  {l['precision']:11} {l['from'].split('::')[-1]} -{l['kind']}-> {l['to'].split('::')[-1]}  [{l['file']}:{l['line']}, {l['confidence']}]") for l in res["links"] if l["kind"] != "dart_contains"]
+                else:
+                    print("mobile needs --route or --fn", file=sys.stderr)
+                    return 2
             elif args.command == "find":
                 for n in q.find_nodes(store, c, sid, args.text, args.kind):
                     print(f"  {n['kind']:12} {n['id']}  ({n['file']}:{n['line']})")

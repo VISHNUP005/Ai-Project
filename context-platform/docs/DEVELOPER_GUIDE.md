@@ -63,6 +63,14 @@ uv run python -m engine.retrieve ../hrms --ref main "Change LEAVE-04 so casual l
 ```
 Prints the context pack: matched requirements, API contracts, business rules (verbatim), tables and schemas, dependency chain, candidate code, and a `MISSING / UNVERIFIED` list. Prompts that are not feature requests, or match nothing, print `NOTHING INJECTED`. The branch must have been synced first (step 2 above).
 
+## 6a. Flutter apps (Phase 9)
+If the repo has Dart code under `lib/`, `sync.py` analyses it automatically (the Dart SDK must be on PATH; if not, the Python side still works and the report says Dart was skipped). Who calls a backend route from the mobile app:
+```bash
+uv run python -m engine.graph mobile ../hrms --ref feature/mobile-client --route "POST /api/v1/leave/requests"
+uv run python -m engine.graph mobile ../hrms --ref feature/mobile-client --fn "dcls:mobile/lib/features/leave/leave_list_screen.dart::LeaveListScreen"
+```
+`exact` means proven calls only; `class-level` means the screen uses a bloc that reaches the call. Calls the tool could not match to exactly one route are listed under `unresolved` (run `uv run python -m engine.analyze ../hrms --ref feature/mobile-client --out facts.json` and look at `dart.unresolved`).
+
 ## 6b. The automatic hook and the MCP tools (Phase 8)
 Only repositories you register can be read: `uv run python -m engine.hook register ../hrms --ref main`.
 `uv run python -m engine.hook test "Add a half-day option to leave" --cwd ../hrms` shows exactly what the hook would add to a prompt (and how long it took).

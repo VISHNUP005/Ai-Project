@@ -9,7 +9,7 @@ Last updated: 2026-12-16. Full design and decisions: `.claude/context.md` (impor
 - `CLAUDE.md` + `.claude/context.md` — session context. `STATUS.md` — this file.
 
 ## Current phase
-Phase 8 (hook + 8-tool MCP server): DONE for the hook, confirmed live in a Claude Code session on 2026-12-28 (injected 2,320 tokens in 787 ms on a half-day-leave prompt). The MCP server is registered in `.mcp.json` but still needs the user to approve it in an interactive `claude` session (`/mcp`); its 8 tools are verified over stdio only. Next phase waits for the user. Phases 0-7 complete (see the dated sections below).
+Phase 9 (Flutter client + Dart analyzer + cross-platform mapping, HRMS only): DONE (see the 2026-12-28 section at the end). Phase 8 (hook + 8-tool MCP server): DONE for the hook, confirmed live in a Claude Code session on 2026-12-28 (injected 2,320 tokens in 787 ms on a half-day-leave prompt). The MCP server is registered in `.mcp.json` but still needs the user to approve it in an interactive `claude` session (`/mcp`); its 8 tools are verified over stdio only. Next phase waits for the user. Phases 0-7 complete (see the dated sections below).
 
 ## Completed phases
 - Phase 0 — Setup and verification (2026-12-16)
@@ -159,3 +159,6 @@ Wrote `.claude/settings.json` (UserPromptSubmit hook, timeout 3) and `.mcp.json`
 
 ## 2026-12-28 Phase 8 confirmed by user
 Live hook check passed: non-feature prompt skipped (352 ms), feature prompt injected (787 ms, log has hash only). Pack quality note: right route/schema/code surfaced, one irrelevant route (GET /api/v1/attendance/me) and ~40 items omitted for budget (listed by name). Half-day branch `feature/half-day-leave` has schema/enum/migration but no change to `leave/service.py`. Open: MCP approval, PatientApp baseline, Phase 9 (Dart), Phase 10.
+
+## 2026-12-28 Phase 9: Flutter client, Dart analyzer, cross-platform mapping - DONE (HRMS only)
+Scope: sample HRMS only; no real app repo was touched. `hrms/mobile/` (14 Dart files) on branch `feature/mobile-client`; `hrms/main` unchanged. Dart extractor (`engine/analyzers/dart/`, parse-only via `package:analyzer` 7.6.0 from the local pub cache, nothing downloaded), Python linking (`mobile.py`), graph nodes/edges, Dart chunks in the vector index, pack section `MOBILE CLIENT CALLERS`, tools `get_dependency_map`/`find_relevant_apis` extended, CLI `python -m engine.graph mobile`. On the client: 14 HTTP calls, 12 linked to the right route, 2 reported unresolved (a run-time path; an endpoint the backend does not have). Chains carry `exact` / `class-level` precision. Tests: 18 new, full suite 278 passed, 10/10 mutations caught. Limits: only repository/ApiClient conventions, no dio/http direct calls, no JSON field-name comparison yet. Re-run `sync.py` for existing branches to get analyzer 0.2.0 snapshots. Next: Phase 10 (hardening, runbook, read-only Azure DevOps PR status) - waiting for approval. Still open: MCP approval in `claude`, any baseline measurement (user has said not to touch real app repos).

@@ -51,7 +51,12 @@ def _symbols(project: Project, kind_by_class: dict) -> tuple[list[dict], dict]:
     return sorted(out, key=lambda s: s["id"]), layers
 
 
-def analyze_files(texts: dict[str, str], meta: dict, skipped: dict) -> dict:
+def dart_app_files(texts: dict[str, str]) -> dict[str, str]:
+    """Dart sources that belong to the app: under lib/, not generated. Tests and tooling folders are not analysed here."""
+    return {p: t for p, t in texts.items() if p.endswith(".dart") and "/lib/" in "/" + p and not p.endswith((".g.dart", ".freezed.dart", ".gr.dart"))}
+
+
+def analyze_files(texts: dict[str, str], meta: dict, skipped: dict, dart_runner=None) -> dict:
     app_files = {p: t for p, t in texts.items() if p.endswith(".py") and classify_role(p) == "app"}
     test_files = {p: t for p, t in texts.items() if p.endswith(".py") and classify_role(p) == "test"}
     project = Project.build(app_files)
@@ -115,6 +120,16 @@ def analyze_files(texts: dict[str, str], meta: dict, skipped: dict) -> dict:
             "basis": "author annotations (comments/docstrings/test names); not proof of correct implementation"})
     unknown = sorted(set(code_refs) - req_ids)
 
+    dart = None
+    dart_files = dart_app_files(texts)
+    if dart_files:
+        from .analyzers.dart import mobile, runner
+        try:
+            dart = mobile.analyze_dart(dart_files, route_list, (dart_runner or runner.run_extractor)(dart_files))
+        except runner.DartUnavailable as e:
+            dart = {"unavailable": str(e), "files": sorted(dart_files), "symbols": [], "edges": [], "endpoint_calls": [],
+                    "unresolved": [{"kind": "dart_not_analyzed", "reason": str(e)}], "stats": {}}
+
     kinds = Counter(e["kind"] for e in edges)
     result = {
         "schema_version": facts.SCHEMA_VERSION, "analyzer_version": facts.ANALYZER_VERSION, "meta": meta,
@@ -126,6 +141,8 @@ def analyze_files(texts: dict[str, str], meta: dict, skipped: dict) -> dict:
         "test_rule_refs": test_refs, "edges": edges, "chains": chains,
         "unresolved": {"items": unresolved, "call_stats_per_function": call_stats},
     }
+    if dart is not None:
+        result["dart"] = dart
     result["stats"] = {
         "modules": len(project.modules), "functions": sum(1 for s in symbols if s["kind"] != "class"),
         "classes": sum(1 for s in symbols if s["kind"] == "class"), "routes": len(route_list),
@@ -142,6 +159,8 @@ def analyze_files(texts: dict[str, str], meta: dict, skipped: dict) -> dict:
         "requirements_without_tests": [c["requirement"] for c in coverage if not c["tests_mentioning"]],
         "edges": dict(kinds), "unresolved_items": len(unresolved),
     }
+    if dart is not None:
+        result["stats"]["dart"] = dart["stats"]
     return result
 
 

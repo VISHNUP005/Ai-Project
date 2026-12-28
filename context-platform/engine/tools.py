@@ -213,6 +213,11 @@ def find_relevant_apis(P: Platform, query: str | None = None, route: str | None 
                     s = score.setdefault(rt, {"score": 0.0, "by": []})
                     s["score"] += h["score"] / (1 + depth[handler])
                     s["by"].append(f"meaning ({h['score']}) via {h['symbol']} at depth {depth[handler]}")
+                if h["symbol"].startswith(("dfn:", "dcls:")):               # a Dart hit: follow its proven calls to backend routes
+                    for rt, d_ in q.dart_routes(P.store, conn, sid, h["symbol"]):
+                        s = score.setdefault(rt, {"score": 0.0, "by": []})
+                        s["score"] += h["score"] / (2 + d_)
+                        s["by"].append(f"meaning ({h['score']}) via mobile code {h['symbol'].split('::')[-1]} (calls it, distance {d_})")
         top = [k for k, _ in sorted(score.items(), key=lambda kv: (-kv[1]["score"], kv[0]))[:limit]]
         nodes = _nodes(P.store, conn, sid, top)
         results = []
@@ -221,7 +226,13 @@ def find_relevant_apis(P: Platform, query: str | None = None, route: str | None 
             if n is None:
                 results.append({"route": rid.removeprefix("route:"), "found": False, "note": f"not in the snapshot of {ref}"})
                 continue
-            results.append({**_route_summary(n), "matched_by": score[rid]["by"], "found": True,
+            called_by = None
+            if q.has_dart(P.store, conn, sid):
+                called_by = [{"repository_method": e["entry_name"], "file": e["file"], "line": e["line"], "confidence": e["confidence"],
+                              "chain_up": [u["name"] for u in e["upstream"]], "screens": [{"name": s["name"], "precision": s["precision"]} for s in e["screens"]]}
+                             for e in q.mobile_callers(P.store, conn, sid, rid)]
+            results.append({**_route_summary(n), **({"called_by_mobile": called_by} if called_by is not None else {}),
+                            "matched_by": score[rid]["by"], "found": True,
                             "branch_status": _branch_view(gstatus.route_status(P.store, entry["path"], rid, git=git))})
     return {**P.base(entry, ref, snap, head), "results": results,
             "note": "contracts are static-analysis facts with evidence; branch_status says where each is implemented/merged",
@@ -247,6 +258,21 @@ def get_dependency_map(P: Platform, route: str | None = None, function: str | No
             start = t["handler"]
             out.update(route=t["route"], handler=t["handler"], reaches=[{"function": n, "depth": d} for n, d in t["functions"]],
                        tables=t["tables"], rule_ids=t["rule_ids"], validations=t["validation_count"])
+            if q.has_dart(P.store, conn, sid):
+                out["mobile_callers"] = q.mobile_callers(P.store, conn, sid, t["route"])
+        elif function.startswith(("dcls:", "dfn:")):
+            chain = q.mobile_chain(P.store, conn, sid, function)
+            if len(chain["nodes"]) <= 1 and not chain["links"]:
+                raise ToolError(f"{function} is not a Dart symbol in this snapshot (or it reaches nothing)")
+            backend = []
+            for r in chain["routes"]:
+                try:
+                    bt = q.route_trace(P.store, conn, sid, r["route"])
+                    backend.append({**r, "handler": bt["handler"], "tables": [x["table"] for x in bt["tables"]], "rule_ids": bt["rule_ids"]})
+                except LookupError:
+                    backend.append({**r, "handler": None})
+            return {**out, "dart_start": function, "reaches": chain["nodes"], "links": chain["links"], "backend_routes": backend,
+                    "note": "precision 'exact' = proven calls; 'class-level' = the screen uses a bloc, any of whose methods may be called"}
         else:
             fid = function if function.startswith("fn:") else None
             if fid is None:
@@ -407,7 +433,7 @@ TOOLS = {
                              _schema({"query": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}, ["query"])),
     "find_relevant_apis": (find_relevant_apis, "Find API endpoints by route ('POST /api/v1/x') or description: exact contract (auth, params, body, response) plus per-branch implementation status.",
                            _schema({"query": {"type": "string"}, "route": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 10}})),
-    "get_dependency_map": (get_dependency_map, "Dependency chain for a route or function: what it reaches (handler -> services -> repositories -> tables) and, for a function, which routes reach it. Each link has file:line and confidence.",
+    "get_dependency_map": (get_dependency_map, "Dependency chain for a route or function: what it reaches (handler -> services -> repositories -> tables) and, for a function, which routes reach it; for a route also the Flutter screens/blocs/repositories that call it; a Dart id (dcls:/dfn:) is followed down to backend routes. Each link has file:line and confidence.",
                            _schema({"route": {"type": "string"}, "function": {"type": "string"}, "max_depth": {"type": "integer", "minimum": 1, "maximum": 10}})),
     "get_optimized_context": (get_optimized_context, "Token-budgeted, de-duplicated context pack for a requirement (contract, code, rules, schemas, dependency chain) with an explicit MISSING/UNVERIFIED section.",
                               _schema({"prompt": {"type": "string"}, "budget": {"type": "integer", "minimum": 500, "maximum": 12000}}, ["prompt"])),

@@ -49,9 +49,9 @@ class Item:
         self.tokens = estimate_tokens(self.text) + 1
 
 
-SECTION_TITLES = {"req": "REQUIREMENTS MATCHED", "api": "API CONTRACTS (from route analysis)", "rules": "BUSINESS RULES AND CONSTANTS (verbatim)",
+SECTION_TITLES = {"req": "REQUIREMENTS MATCHED", "api": "API CONTRACTS (from route analysis)", "mobile": "MOBILE CLIENT CALLERS (Flutter/Dart static analysis)", "rules": "BUSINESS RULES AND CONSTANTS (verbatim)",
                   "schema": "DATA MODEL AND SCHEMAS", "deps": "DEPENDENCY CHAIN (each link: file:line, confidence)", "code": "CODE (candidates found by meaning or name)"}
-ORDER = ["req", "api", "rules", "schema", "deps", "code"]
+ORDER = ["req", "api", "mobile", "rules", "schema", "deps", "code"]
 
 
 def _nodes(store, conn, sid, ids):
@@ -228,6 +228,9 @@ def retrieve(repo_path: str, ref: str, prompt: str, budget: int = 4000, collecti
                         route_score[rt] = route_score.get(rt, 0.0) + seed_score[s] / (1 + depth[h])
                     for t in q.tables_of(store, conn, sid, [s]):
                         tables.setdefault(f"table:{t['table']}", rank)
+                elif n["kind"] in q.DART_KINDS:
+                    for r_, d_ in q.dart_routes(store, conn, sid, s):
+                        route_score[r_] = route_score.get(r_, 0.0) + seed_score[s] / (2 + d_)
                 elif n["kind"] == "model":
                     tid = conn.execute(store.sql("SELECT dst FROM {s}.edges WHERE snapshot_id=%s AND src=%s AND kind='maps_to'"), (sid, s)).fetchone()
                     if tid:
@@ -259,6 +262,7 @@ def retrieve(repo_path: str, ref: str, prompt: str, budget: int = 4000, collecti
         table_prio: dict[str, int] = {}
         chain_edges: list[tuple] = []
         top_chain: set[str] = set()
+        dart_here = q.has_dart(store, conn, sid)
         for ri, rt in enumerate(chosen_routes):
             t = q.route_trace(store, conn, sid, rt)
             node = _nodes(store, conn, sid, [rt])[rt]
@@ -278,6 +282,19 @@ def retrieve(repo_path: str, ref: str, prompt: str, budget: int = 4000, collecti
                    f"  branch status @{ref}: {labels}" + (f"  [verified: {here['verified']['status']}]" if here and 'verified' in here else "")
                    + (f"\n  also on other branches, not merged: {'; '.join(others)}" if others else ""))
             items.append(Item("api", rt, txt, 10 + 3 * ri, {p["handler"]}))
+            if dart_here:
+                callers = q.mobile_callers(store, conn, sid, rt)
+                if callers:
+                    lines = [f"{node['name']} is called by the mobile client:"]
+                    for e in callers:
+                        lines.append(f"  {e['entry_name']}  ({e['file']}:{e['line']}) [{e['confidence']}]")
+                        for d in sorted({u["depth"] for u in e["upstream"]})[:3]:
+                            lines.append(f"    called by (distance {d}): " + ", ".join(u["name"] for u in e["upstream"] if u["depth"] == d))
+                        if e["screens"]:
+                            lines.append("  screens: " + "; ".join(f"{s['name']} ({s['precision']}: {s['how']})" for s in e["screens"][:4]))
+                    items.append(Item("mobile", rt, "\n".join(lines), 11 + 3 * ri))
+                elif ri == 0:
+                    missing.append(f"No call to {node['name']} was found in the analysed Dart code (static analysis: calls with run-time paths are not linked).")
             if here:
                 if here.get("backend") == "stub":
                     missing.append(f"{node['name']}: backend is a STUB at {ref} ({here['stub_markers'][0]['file']}:{here['stub_markers'][0]['line']}); do not assume it works.")

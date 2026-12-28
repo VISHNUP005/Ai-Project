@@ -5,3 +5,5 @@ logs/
 __pycache__/
 config/repos.json
 config/hook.off
+engine/analyzers/dart/.build/
+engine/analyzers/dart/.dart_tool/

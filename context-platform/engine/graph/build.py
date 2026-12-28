@@ -168,6 +168,19 @@ def build_graph(facts: dict) -> tuple[list[dict], list[dict], dict]:
                 _node(nodes, tid, "file", t["file"], {}, evidence={"file": t["file"], "line": 1})
         _edge(edges, tid, req_node(t["rule_id"]), "mentions", {"file": t["file"], "line": t["line"]}, t["confidence"])
 
+    # ---- Flutter/Dart (present only when the repo has Dart app files and the Dart SDK was available)
+    for s in (facts.get("dart") or {}).get("symbols", []):
+        if s["kind"] == "class":
+            kind = {"widget": "widget", "widget_state": "widget_state", "bloc": "bloc", "repository": "repository", "api_client": "api_client",
+                    "model": "dart_model", "enum": "dart_enum"}.get(s["role"], "dart_class")
+            props = {k: s[k] for k in ("role_basis", "extends", "extends_args", "implements", "fields", "enum_values", "body_sha")}
+        else:
+            kind = "dart_method" if s["kind"] == "method" else "dart_function"
+            props = {k: s.get(k) for k in ("signature", "is_async", "constructor", "class", "body_sha")}
+        _node(nodes, s["id"], kind, s["qualname"], props, module=s["file"], evidence=s["evidence"], layer=s["layer"], confidence=s["confidence"])
+    for e in (facts.get("dart") or {}).get("edges", []):
+        _edge(edges, e["src"], e["dst"], e["kind"], e["evidence"], e["confidence"], **e["props"])
+
     # ---- integrity: an edge may only join two existing nodes; anything else is reported, never stored
     ids = set(nodes)
     kept = [e for e in edges if e["src"] in ids and e["dst"] in ids]

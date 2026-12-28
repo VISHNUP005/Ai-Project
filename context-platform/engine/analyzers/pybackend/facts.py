@@ -12,7 +12,7 @@ from __future__ import annotations
 import ast
 
 SCHEMA_VERSION = 1
-ANALYZER_VERSION = "0.1.0"
+ANALYZER_VERSION = "0.2.0"
 
 
 def evidence(path: str, node: ast.AST, note: str = "") -> dict:

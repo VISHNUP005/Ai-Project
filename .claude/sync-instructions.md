@@ -27,7 +27,7 @@ uv run python scripts/sync.py <path-to-repo-or-doc> --ref <branch> [--collection
 |---|---|---|---|---|
 | 0 | Services up | `docker compose up -d` (in `context-platform/`), Ollama running | Postgres 5432, Qdrant 6333, Ollama 11434 respond | works |
 | 1 | Safety check | `uv run python -m engine.scan <repo> --ref <branch>` | Secrets, `.env`, patient data, generated files excluded or redacted; every read audited | works (Phase 2) |
-| 2 | Analyze | `uv run python -m engine.analyze <repo> --ref <branch>` | Routes, schemas, tables, rules, call/dependency edges, each with file:line evidence | works (Phase 3) |
+| 2 | Analyze | `uv run python -m engine.analyze <repo> --ref <branch>` | Routes, schemas, tables, rules, call/dependency edges, each with file:line evidence. Repos with Flutter/Dart under `lib/` also get widgets, blocs, repositories and their links to backend routes (needs the Dart SDK on PATH) | works (Phase 3, Dart in Phase 9) |
 | 3 | Store graph and dependencies | `uv run python -m engine.graph load <repo> --ref <branch>` | Facts saved per branch+commit in Postgres (nodes, edges, evidence) | works (Phase 4) |
 | 4 | Vectorize a BRD/doc | `uv run python scripts/ingest_markdown.py <doc.md> --collection <name>` | Doc split into chunks (one per rule row), embedded by Qwen3 via Ollama, stored in Qdrant; re-running replaces that file's old chunks | works |
 | 5 | Vectorize code | `uv run python -m engine.index <repo> --ref <branch> [--collection N]` (search: `--search "text"`, status: `--status`) | Code chunked by function/class/method; only chunks whose content changed are re-embedded; stored in Qdrant tagged with the commits they exist in; old commits and deleted code cleaned up | works (Phase 5) |

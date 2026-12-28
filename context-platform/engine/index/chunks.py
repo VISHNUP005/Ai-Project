@@ -56,14 +56,15 @@ def build_chunks(facts: dict, texts: dict[str, str]) -> tuple[list[Chunk], dict]
     starts: dict[str, dict] = {}
     chunks, stats = [], {"symbols": 0, "withheld_secret": 0, "missing_text": 0, "truncated": 0, "suspicious": 0}
     seen: set[str] = set()
-    for s in facts["symbols"]:
+    dart_syms = (facts.get("dart") or {}).get("symbols", [])
+    for s in [*facts["symbols"], *({**d, "module": d["file"]} for d in dart_syms)]:
         stats["symbols"] += 1
         ev = s["evidence"]
         text = texts.get(ev["file"])
         if text is None:
             stats["missing_text"] += 1
             continue
-        st = starts.setdefault(ev["file"], _starts(text))
+        st = starts.setdefault(ev["file"], {} if ev["file"].endswith(".dart") else _starts(text))
         first = st.get((s["name"], ev["line"]), ev["line"])
         lines = text.split("\n")
         body = "\n".join(lines[first - 1:ev["end_line"]])

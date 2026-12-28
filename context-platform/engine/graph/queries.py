@@ -148,3 +148,118 @@ def diff(store, conn, a: int, b: int) -> dict:
                       "nodes_changed": sum(map(len, out["changed"].values())),
                       "edges_added": len(out["edges_added"]), "edges_removed": len(out["edges_removed"])}
     return out
+
+
+# ----------------------------------------------------------------------- Flutter/Dart <-> backend
+MOBILE_FORWARD = ("calls_method", "calls_endpoint", "widget_uses_bloc", "injects", "dart_contains")
+
+
+def has_dart(store, conn, sid: int) -> bool:
+    return conn.execute(store.sql("SELECT 1 FROM {s}.nodes WHERE snapshot_id=%s AND kind='dart_method' LIMIT 1"), (sid,)).fetchone() is not None
+
+
+def _dn(store, conn, sid: int, ids) -> dict[str, dict]:
+    rows = conn.execute(store.sql("SELECT node_id, kind, name, file, line FROM {s}.nodes WHERE snapshot_id=%s AND node_id=ANY(%s)"), (sid, list(ids))).fetchall() if ids else []
+    return {r[0]: {"id": r[0], "kind": r[1], "name": r[2], "file": r[3], "line": r[4]} for r in rows}
+
+
+def mobile_callers(store, conn, sid: int, route_id: str, max_depth: int = 6) -> list[dict]:
+    """Mobile code that calls a backend route, and everything above it: repository method <- bloc method <- widget code,
+    plus the screens (widgets) that use the bloc. Every link keeps its file:line and confidence."""
+    rid = route_id if route_id.startswith("route:") else f"route:{route_id}"
+    entries = conn.execute(store.sql("SELECT src, file, line, confidence, props FROM {s}.edges WHERE snapshot_id=%s AND dst=%s AND kind='calls_endpoint' "
+                                     "ORDER BY file, line"), (sid, rid)).fetchall()
+    out = []
+    for src, file, line, conf, props in entries:
+        seen, frontier, upstream = {src}, [src], []
+        for depth in range(1, max_depth + 1):
+            nxt = []
+            for node in frontier:
+                for a, f, ln, c in conn.execute(store.sql("SELECT src, file, line, confidence FROM {s}.edges WHERE snapshot_id=%s AND dst=%s AND kind='calls_method' "
+                                                         "ORDER BY src"), (sid, node)).fetchall():
+                    if a not in seen:
+                        seen.add(a)
+                        nxt.append(a)
+                        upstream.append({"id": a, "depth": depth, "calls": node, "file": f, "line": ln, "confidence": c})
+            frontier = nxt
+            if not frontier:
+                break
+        owners = {}
+        for node in [src] + [u["id"] for u in upstream]:
+            for (cls,) in conn.execute(store.sql("SELECT src FROM {s}.edges WHERE snapshot_id=%s AND dst=%s AND kind='dart_contains'"), (sid, node)).fetchall():
+                owners[node] = cls
+        names = _dn(store, conn, sid, set(owners.values()) | seen)
+        screens: dict[str, dict] = {}
+        callee_of = {u["id"]: u["calls"] for u in upstream}
+        for node, cls in owners.items():                      # exact first: the screen's own code calls into the chain
+            if names.get(cls, {}).get("kind") == "widget" and node in callee_of:
+                screens.setdefault(cls, {"widget": cls, "how": f"{names[node]['name']} calls {names[callee_of[node]]['name']}", "precision": "exact", "file": names[cls]["file"], "line": names[cls]["line"]})
+        for node, cls in owners.items():                      # then screens that merely use a bloc that reaches the call
+            if names.get(cls, {}).get("kind") == "bloc":
+                for w, f, ln, c in conn.execute(store.sql("SELECT src, file, line, confidence FROM {s}.edges WHERE snapshot_id=%s AND dst=%s AND kind='widget_uses_bloc' "
+                                                         "ORDER BY src"), (sid, cls)).fetchall():
+                    screens.setdefault(w, {"widget": w, "how": f"uses {names[cls]['name']}, which reaches this call", "precision": "class-level", "file": f, "line": ln, "confidence": c})
+        wn = _dn(store, conn, sid, screens)
+        out.append({"entry": src, "entry_name": names[src]["name"], "file": file, "line": line, "confidence": conf,
+                    "http_method": props.get("http_method"), "path_template": props.get("path_template"),
+                    "upstream": [{**u, "name": names[u["id"]]["name"]} for u in upstream],
+                    "screens": [{**s, "name": wn[w]["name"]} for w, s in sorted(screens.items()) if w in wn]})
+    return out
+
+
+def mobile_chain(store, conn, sid: int, start: str, max_depth: int = 8) -> dict:
+    """Forward from a screen/bloc/repository class or method down to backend routes.
+
+    Two passes, so the result says how sure each route is:
+      exact        reached only through proven calls (`x.method()` on a typed field, `context.read<B>().method()`, same-class calls)
+      class-level  reached only by assuming a screen may call *any* method of a bloc it uses (`widget_uses_bloc`)
+    Every link keeps its file:line and confidence."""
+    def walk(edge_kinds, seed_nodes, seen):
+        frontier, links = list(seed_nodes), []
+        for depth in range(1, max_depth + 1):
+            nxt = []
+            for node in frontier:
+                for dst, kind, f, ln, c in conn.execute(store.sql(
+                        "SELECT dst, kind, file, line, confidence FROM {s}.edges WHERE snapshot_id=%s AND src=%s AND kind=ANY(%s) ORDER BY kind, dst"),
+                        (sid, node, edge_kinds)).fetchall():
+                    links.append({"from": node, "to": dst, "kind": kind, "file": f, "line": ln, "confidence": c, "depth": depth})
+                    if dst not in seen and not dst.startswith("route:"):
+                        seen.add(dst)
+                        nxt.append(dst)
+            frontier = nxt
+            if not frontier:
+                break
+        return links
+
+    exact_kinds = ["calls_method", "calls_endpoint", "dart_contains"]
+    seen = {start}
+    links = [dict(l, precision="exact") for l in walk(exact_kinds, [start], seen)]
+    exact_nodes = set(seen)
+    loose_seeds = []
+    for n in sorted(exact_nodes):                                   # blocs a screen uses, found from the screen or its methods
+        for dst, f, ln, c in conn.execute(store.sql("SELECT dst, file, line, confidence FROM {s}.edges WHERE snapshot_id=%s AND src=%s AND kind='widget_uses_bloc'"),
+                                          (sid, n)).fetchall():
+            links.append({"from": n, "to": dst, "kind": "widget_uses_bloc", "file": f, "line": ln, "confidence": c, "depth": 1, "precision": "class-level"})
+            if dst not in seen:
+                seen.add(dst)
+                loose_seeds.append(dst)
+    loose_seen = set(seen)
+    links += [dict(l, precision="class-level") for l in walk(exact_kinds, loose_seeds, loose_seen)]
+    ids = {start} | {l["to"] for l in links} | {l["from"] for l in links}
+    nodes = _dn(store, conn, sid, ids)
+    exact_routes = {l["to"] for l in links if l["kind"] == "calls_endpoint" and l["precision"] == "exact"}
+    all_routes = {l["to"] for l in links if l["kind"] == "calls_endpoint"}
+    return {"start": start, "nodes": [nodes[i] for i in sorted(ids) if i in nodes], "links": links,
+            "routes": [{"route": r, "precision": "exact" if r in exact_routes else "class-level"} for r in sorted(all_routes)]}
+
+
+DART_KINDS = ("widget", "widget_state", "bloc", "repository", "api_client", "dart_model", "dart_class", "dart_method", "dart_function")
+
+
+def dart_routes(store, conn, sid: int, symbol: str) -> list[tuple[str, int]]:
+    """Backend routes a Dart symbol reaches through *proven* calls only: [(route id, distance)]."""
+    best: dict[str, int] = {}
+    for l in mobile_chain(store, conn, sid, symbol, max_depth=6)["links"]:
+        if l["kind"] == "calls_endpoint" and l["precision"] == "exact":
+            best[l["to"]] = min(best.get(l["to"], 99), l["depth"])
+    return sorted(best.items(), key=lambda kv: (kv[1], kv[0]))
