@@ -5,3 +5,7 @@ __pycache__/
 .env
 .pytest_cache/
 .DS_Store
+mobile/.dart_tool/
+mobile/.flutter-plugins*
+mobile/build/
+mobile/pubspec.lock
