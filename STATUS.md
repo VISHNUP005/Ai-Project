@@ -168,3 +168,6 @@ Scope: sample HRMS only; no real app repo was touched. `hrms/mobile/` (14 Dart f
 
 ## 2026-12-31 Decision: Azure DevOps dropped
 User: forget Azure DevOps, connect nothing, use GitHub only if required. Nothing external is connected; "merged" status stays git-history based. Roadmap Phases 0-10 are complete (Phase 8 MCP still needs the user's one-time approval in `claude` /mcp). Optional later: a PatientApp baseline (only if the user asks; real app repos are off limits until then), JSON field-name comparison between Dart models and backend schemas, overlay for uncommitted edits.
+
+## 2026-12-31 Everything pushed
+Main repo up to date. The sample `hrms/` repo (no remote) was pushed to the same GitHub repo as `hrms/main` and `hrms/feature/*` (5 branches, no secret-like files in history), so the Flutter client source and the test branches are no longer only on this Mac. See RUNBOOK section 10.

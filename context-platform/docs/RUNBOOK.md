@@ -83,3 +83,6 @@ Azure DevOps integration was dropped (2026-12-31): the platform connects to noth
 1. `uv run python -m engine.hook off`; delete the `hooks` entry from `.claude/settings.json` and `.mcp.json` (or the files).
 2. `uv run python scripts/ctl.py backup` if you want to keep the audit log, then `uv run python scripts/ctl.py down`.
 3. Delete `context-platform/` (and `docker compose down -v` first if you want the data gone).
+
+## 10. The sample HRMS repo on GitHub
+`hrms/` is its own git repo with no remote. Its branches are pushed to the same GitHub repo under the `hrms/` prefix (`hrms/main`, `hrms/feature/geofence`, `hrms/feature/half-day-leave`, `hrms/feature/regularization-api`, `hrms/feature/mobile-client`). To rebuild `hrms/` on a new machine: `git clone -b hrms/main <repo-url> hrms`, then fetch the other `hrms/feature/*` branches and create local branches without the prefix (the tests expect `feature/geofence` etc.). After changing `hrms/` push again with the same refspecs, e.g. `git -C hrms push <repo-url> main:refs/heads/hrms/main`.
