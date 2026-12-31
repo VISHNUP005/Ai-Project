@@ -312,7 +312,7 @@ Matching never guesses: a client parameter never stands in for a literal route s
 **Limits (honest).** Only the conventions above are understood: no `dio`/`package:http` direct calls, no `Retrofit`-style generated clients, no GraphQL, no routes built from several variables; a local variable holding a bloc (`final c = context.watch<X>(); c.method()`) gives the `widget_uses_bloc` link but not the method-level call; no check yet that the JSON field names the client sends equal the backend schema (the models' `toJson` keys are not compared); Dart tests and `lib`-less folders are not analysed; the layer roles for naming-based classes are only as good as the project's naming. Built and tested on one small client: real Flutter projects will leave more items under `unresolved`.
 
 ---
-## Phase 10: Hardening and runbook (2026-12-31) - part 1 done; Azure DevOps part NOT built
+## Phase 10: Hardening and runbook (2026-12-31) - done (Azure DevOps dropped)
 | Piece | What it does |
 |---|---|
 | `scripts/ctl.py` | `up` (starts Docker, containers, Ollama in order and waits for each, never restarts what already runs), `down` (stops containers, Ollama, Docker Desktop; never deletes containers or volumes; `--keep-docker`), `status`, `doctor` (adds the fix command for each problem; exit 1 only if a *required* piece is broken), `backup`. |
@@ -321,7 +321,7 @@ Matching never guesses: a client parameter never stands in for a literal route s
 | Hook log rotation | `logs/hook.log` rotates at 1 MB to `hook.log.1` (at most about 2 MB). |
 | `docs/RUNBOOK.md` | start/stop, routine tasks, backup/restore, where things are, upgrades, troubleshooting, safety checklist, removal. |
 **Verification.** 15 tests (`tests/test_ctl.py`, external commands faked); full suite 293 passed (3.8 minutes): start order and no restart of running services, give-up messages, compose failure stops the sequence, `down` never uses `down`/`-v`/`rm`, keep-docker, status rows and fixes, missing model is only suggested, integration flags, exit status only from required checks, stale branch detection on a real throw-away repo, backup retention/permissions/no leftover on failure/no password in the command, log rotation. **Mutations: 10 of 10 caught.**
-**NOT done (needs your decision):** read-only Azure DevOps PR/merge status. It needs a read-only token and reads a real project, and you asked not to touch real app repos, so it was not started. Without it, "merged" comes from git history only (already reported with its basis).
+**Dropped by decision (2026-12-31):** the read-only Azure DevOps PR/merge status. The user chose to connect nothing external; "merged" comes from git history only (reported with its basis). GitHub only if a later task needs it and the user asks.
 
 ---
 ## Appendix A: where everything is stored

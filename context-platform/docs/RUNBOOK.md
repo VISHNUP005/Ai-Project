@@ -76,8 +76,8 @@ A real restore is the same with an empty replacement database (stop the hook fir
 * The hook never blocks a prompt and never stores the prompt; tools only read registered repos.
 * Not covered: uncommitted edits (never indexed); Dart calls outside the repository/API-client convention; the audit log is append-only in the database but is not tamper-proof against someone with database admin rights.
 
-## 8. Not enabled
-Azure DevOps pull-request and merge status (the original Phase 10 item) is **not built**: it needs a read-only token and reads a real project, which has not been approved. Until then "merged" status comes from git history only.
+## 8. Not included, by decision
+Azure DevOps integration was dropped (2026-12-31): the platform connects to nothing external. "Merged" status comes from git history only (with its basis shown). GitHub could be used later only if a task needs it and you ask.
 
 ## 9. Removing it
 1. `uv run python -m engine.hook off`; delete the `hooks` entry from `.claude/settings.json` and `.mcp.json` (or the files).

@@ -165,3 +165,6 @@ Scope: sample HRMS only; no real app repo was touched. `hrms/mobile/` (14 Dart f
 
 ## 2026-12-31 Phase 10 (part 1): hardening and runbook - DONE; Azure DevOps part NOT built
 `scripts/ctl.py` (up/down/status/doctor/backup), hook log rotation, `docs/RUNBOOK.md`. Backup verified by restoring into a scratch database (identical counts). 15 new tests, 10/10 mutations caught. Azure DevOps read-only PR/merge status is NOT built: it needs a read-only token and reads a real project, which the user has not approved (they asked not to touch real app repos). Open: MCP approval in `claude` (/mcp). The audit database holds path/decision metadata (no contents) from the Phase 2 scan of a real app repo; it is append-only by design and was left alone.
+
+## 2026-12-31 Decision: Azure DevOps dropped
+User: forget Azure DevOps, connect nothing, use GitHub only if required. Nothing external is connected; "merged" status stays git-history based. Roadmap Phases 0-10 are complete (Phase 8 MCP still needs the user's one-time approval in `claude` /mcp). Optional later: a PatientApp baseline (only if the user asks; real app repos are off limits until then), JSON field-name comparison between Dart models and backend schemas, overlay for uncommitted edits.

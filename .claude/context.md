@@ -1,6 +1,6 @@
 # Project Context — AI Development Context Intelligence Platform
 
-Last updated: 2026-12-16. Companion file: `../STATUS.md` (progress tracker). Phases 0-10 are done except Azure DevOps PR status (Phase 8: hook live, MCP awaiting user approval; Phase 9: HRMS only; Phase 10: ctl.py + runbook) (see STATUS.md); this file records goals, decisions and the plan agreed so far.
+Last updated: 2026-12-16. Companion file: `../STATUS.md` (progress tracker). Phases 0-10 are done; the Azure DevOps item was dropped (Phase 8: hook live, MCP awaiting user approval; Phase 9: HRMS only; Phase 10: ctl.py + runbook) (see STATUS.md); this file records goals, decisions and the plan agreed so far.
 
 ## 1. Goal
 Build a local platform that automatically gives Claude Code the relevant, verified context about an existing codebase when a developer gives a feature requirement. This should cut manual explanation, repeated code exploration, duplicate implementations and token use.
@@ -21,6 +21,7 @@ Real target: a Flutter + backend monorepo on Azure DevOps (candidate Flutter clo
 ## 3. Scope changes (latest first)
 | Date | Decision |
 |---|---|
+| 2026-12-31 | Azure DevOps integration DROPPED (user decision): the platform connects to nothing external. "Merged" status comes from git history only. GitHub may be used later only if a task requires it and the user asks. |
 | 2026-12-28 | Phase 9 on HRMS only: the user said not to touch/read real app repos (PatientApp). Flutter client lives on branch `feature/mobile-client` so `hrms/main` and its tests stay stable. Dart parsed with Dart's own analyzer (parse-only); links to backend routes only when exactly one route matches; screen-to-route chains are labelled exact or class-level. Baseline on PatientApp is dropped unless the user asks. |
 | 2026-12-24 | Phase 8: MCP server written by hand (stdio JSON-RPC, no SDK) to avoid a new dependency; only registered repos readable; hook fails open with a 1.8 s watchdog and rebuilds (never truncates) to stay under the 10,000 character cap. Connecting to Claude Code needs approval of the config diff. |
 | 2026-12-24 | Embedding benchmark (HRMS): keep Qwen3-Embedding-0.6B with query instruction; Jina v2 code, nomic, mxbai did not beat it. Repeat on a real repo before relying on it. |
