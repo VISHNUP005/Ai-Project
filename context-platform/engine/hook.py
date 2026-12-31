@@ -29,9 +29,14 @@ MAX_PROMPT = 2_000        # only the start of a long prompt is used for retrieva
 LOG = registry.ROOT / "logs" / "hook.log"
 
 
+LOG_MAX_BYTES = 1_000_000   # one rotated copy (hook.log.1) is kept, so the log never grows past about 2 MB
+
+
 def log(outcome: str, reason: str, started: float, **extra) -> None:
     try:
         LOG.parent.mkdir(parents=True, exist_ok=True)
+        if LOG.exists() and LOG.stat().st_size > LOG_MAX_BYTES:
+            LOG.replace(LOG.with_name(LOG.name + ".1"))
         with LOG.open("a") as f:
             f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "outcome": outcome, "reason": reason,
                                 "ms": round((time.time() - started) * 1000), **extra}) + "\n")

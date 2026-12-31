@@ -1,6 +1,6 @@
 # Project Context — AI Development Context Intelligence Platform
 
-Last updated: 2026-12-16. Companion file: `../STATUS.md` (progress tracker). Phases 0-9 are done (Phase 8: hook live, MCP awaiting user approval; Phase 9: HRMS only) (see STATUS.md); this file records goals, decisions and the plan agreed so far.
+Last updated: 2026-12-16. Companion file: `../STATUS.md` (progress tracker). Phases 0-10 are done except Azure DevOps PR status (Phase 8: hook live, MCP awaiting user approval; Phase 9: HRMS only; Phase 10: ctl.py + runbook) (see STATUS.md); this file records goals, decisions and the plan agreed so far.
 
 ## 1. Goal
 Build a local platform that automatically gives Claude Code the relevant, verified context about an existing codebase when a developer gives a feature requirement. This should cut manual explanation, repeated code exploration, duplicate implementations and token use.

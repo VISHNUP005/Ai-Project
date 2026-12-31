@@ -4,6 +4,8 @@ Use this when a requirements document (BRD) is added or edited, or when a featur
 You run **one command**; it does the checks, analysis and storing for you. It only *reads* your repo
 (never commits, pushes, merges or edits it).
 
+> Short version: `uv run python scripts/ctl.py up` starts everything, `status`/`doctor` check it, `down` stops it. Full operations guide: `docs/RUNBOOK.md`.
+
 ## 1. Start the services (once per day / after a reboot)
 ```bash
 cd context-platform

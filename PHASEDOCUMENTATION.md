@@ -312,11 +312,16 @@ Matching never guesses: a client parameter never stands in for a literal route s
 **Limits (honest).** Only the conventions above are understood: no `dio`/`package:http` direct calls, no `Retrofit`-style generated clients, no GraphQL, no routes built from several variables; a local variable holding a bloc (`final c = context.watch<X>(); c.method()`) gives the `widget_uses_bloc` link but not the method-level call; no check yet that the JSON field names the client sends equal the backend schema (the models' `toJson` keys are not compared); Dart tests and `lib`-less folders are not analysed; the layer roles for naming-based classes are only as good as the project's naming. Built and tested on one small client: real Flutter projects will leave more items under `unresolved`.
 
 ---
-## Phase 10 (planned)
-| Phase | Plan |
+## Phase 10: Hardening and runbook (2026-12-31) - part 1 done; Azure DevOps part NOT built
+| Piece | What it does |
 |---|---|
-| 10 | One-command start, runbook, read-only Azure DevOps PR/merge status with a read-only token. |
-Open decision: measure a baseline of Claude Code *without* the platform on 5 real PatientApp feature requests (tokens, tool calls); it was postponed past Phase 7 and is still needed before claiming any token savings.
+| `scripts/ctl.py` | `up` (starts Docker, containers, Ollama in order and waits for each, never restarts what already runs), `down` (stops containers, Ollama, Docker Desktop; never deletes containers or volumes; `--keep-docker`), `status`, `doctor` (adds the fix command for each problem; exit 1 only if a *required* piece is broken), `backup`. |
+| Checks | Docker, both containers, Postgres `SELECT 1`, Qdrant health, Ollama and the embedding model (a missing model is reported with the pull command and "ask first", never downloaded), Dart SDK (optional), hook on/off, hook and MCP configured in Claude Code, registered repos, per repo: every indexed branch current or STALE. |
+| Backup | streams `pg_dump` from the container into `data/backups/postgres-<time>.sql.gz`: permissions 600, newest 7 kept, a failed or empty dump leaves no file, no password on any command line. **The audit log cannot be rebuilt from git, so it is the thing to back up**; graph and vectors are rebuilt by `sync.py`. Real run: 361 KB; restore into a scratch database gave identical counts (2,421 audit events, 2,406 graph nodes, 4 snapshots); the dump has no key/token patterns. It does contain paths and decisions from the Phase 2 read-only scan of a real app repo (metadata only), so it is private. |
+| Hook log rotation | `logs/hook.log` rotates at 1 MB to `hook.log.1` (at most about 2 MB). |
+| `docs/RUNBOOK.md` | start/stop, routine tasks, backup/restore, where things are, upgrades, troubleshooting, safety checklist, removal. |
+**Verification.** 15 tests (`tests/test_ctl.py`, external commands faked); full suite 293 passed (3.8 minutes): start order and no restart of running services, give-up messages, compose failure stops the sequence, `down` never uses `down`/`-v`/`rm`, keep-docker, status rows and fixes, missing model is only suggested, integration flags, exit status only from required checks, stale branch detection on a real throw-away repo, backup retention/permissions/no leftover on failure/no password in the command, log rotation. **Mutations: 10 of 10 caught.**
+**NOT done (needs your decision):** read-only Azure DevOps PR/merge status. It needs a read-only token and reads a real project, and you asked not to touch real app repos, so it was not started. Without it, "merged" comes from git history only (already reported with its basis).
 
 ---
 ## Appendix A: where everything is stored
@@ -343,9 +348,10 @@ uv run python scripts/eval_retrieval.py ../hrms --ref main            # pack qua
 uv run python -m engine.hook register ../hrms --ref main             # allow the hook/tools to read a repo
 uv run python -m engine.hook test "Add a half-day option to leave" --cwd ../hrms   # what the hook would inject
 uv run python -m engine.hook off | on | status                        # hook switch
+uv run python scripts/ctl.py up | status | doctor | backup | down      # run the platform (see docs/RUNBOOK.md)
 uv run python -m engine.graph load ../hrms --ref feature/mobile-client
 uv run python -m engine.graph mobile ../hrms --ref feature/mobile-client --route "POST /api/v1/leave/requests"   # Flutter callers of a route
-uv run pytest -q                                                      # 278 tests
+uv run pytest -q                                                      # 293 tests
 ```
 
 ## Appendix C: tests and verification habits
